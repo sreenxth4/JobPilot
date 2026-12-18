@@ -9,6 +9,7 @@ from drafts import make_artifacts
 from discovery import discover, get_description
 from resume import KINDS, render_resume, validate_details
 from application import draft_application
+from tracker import track, list_posts
 from integrations.crm import run_crm
 from integrations.outreach import prepare_outreach
 
@@ -93,6 +94,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/":
             self.send_body(200, "text/html; charset=utf-8", (ROOT / "index.html").read_bytes())
+        elif self.path == "/api/tracker":
+            host=self.headers.get("Host","")
+            if host not in {f"127.0.0.1:{self.server.server_port}",f"localhost:{self.server.server_port}"}:
+                self.send_body(403,"application/json",b'{"error":"Local requests only."}')
+                return
+            self.send_body(200,"application/json",json.dumps({"postings":list_posts()}).encode())
         else:
             self.send_error(404)
 
@@ -106,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get_content_type() != "application/json":
             self.send_body(415, "application/json", b'{"error":"Expected application/json."}')
             return
-        if self.path not in {"/api/review", "/api/discover", "/api/job-description", "/api/application-draft"}:
+        if self.path not in {"/api/review", "/api/discover", "/api/job-description", "/api/application-draft", "/api/track"}:
             self.send_error(404)
             return
         try:
@@ -125,6 +132,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"description":get_description(data.get("board"), data.get("id"))}
             elif self.path == "/api/application-draft":
                 result = draft_application(data)
+            elif self.path == "/api/track":
+                result = track(data)
             else:
                 result = review(data)
             self.send_body(200, "application/json", json.dumps(result).encode())

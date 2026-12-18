@@ -11,14 +11,15 @@ small{display:block;color:#40546a} li{margin:.35rem 0}
 </style>
 <main>
 <h1>JobPilot</h1><small>Applications · Offline preview · Profile stays local</small>
-<nav aria-label="Workflow"><button id="applications-tab" type="button">Applications</button> <button id="outreach-tab" type="button">Outreach</button></nav>
+<nav aria-label="Workflow"><button id="applications-tab" type="button">Applications</button> <button id="outreach-tab" type="button">Outreach</button> <button id="tracker-tab" type="button">Tracker</button></nav>
 <section id="outreach-panel" hidden aria-live="polite"></section>
+<section id="tracker-panel" hidden aria-live="polite"></section>
 <section id="applications-panel">
 <form id="discover"><label for="board">Discover live jobs from a Greenhouse employer board</label>
 <input id="board" placeholder="Employer board name, for example stripe or rubrik" pattern="[A-Za-z0-9_\-]+" required maxlength="64"><button>Find jobs</button></form>
 <div id="job-results" aria-live="polite"></div><hr>
 <details id="portal" hidden><summary>Prepare the selected employer's application form</summary>
-<form id="portal-form">
+<p id="tracked-status" aria-live="polite"></p><button id="save-posting" type="button">Save to tracker</button><form id="portal-form">
 <label for="first">First name</label><input id="first" autocomplete="given-name">
 <label for="last">Last name</label><input id="last" autocomplete="family-name">
 <label for="email">Email</label><input id="email" type="email" autocomplete="email">
@@ -38,20 +39,58 @@ small{display:block;color:#40546a} li{margin:.35rem 0}
 </main>
 <script>
 const form=document.getElementById('review'), result=document.getElementById('result');
-const outreach=document.getElementById('outreach-panel'), applications=document.getElementById('applications-panel');
+const outreach=document.getElementById('outreach-panel'), applications=document.getElementById('applications-panel'), trackerPanel=document.getElementById('tracker-panel');
+trackerPanel.hidden=true;
 function switchPage(showOutreach){
-  outreach.hidden=!showOutreach;applications.hidden=showOutreach;
+  trackerPanel.hidden=true;outreach.hidden=!showOutreach;applications.hidden=showOutreach;
   result.hidden=showOutreach||!result.hasChildNodes();
 }
 document.getElementById('applications-tab').onclick=()=>switchPage(false);
 document.getElementById('outreach-tab').onclick=()=>switchPage(true);
 outreach.textContent='Review a job with a title and company to prepare a draft. Nothing will be sent.';
+const trackLabels={saved:'Saved',needs_review:'Needs review',draft_ready:'Draft ready',submitted_manually:'Submitted manually'};
+const trackedStatus=document.getElementById('tracked-status');
+async function trackPost(post,status,confirmed=false){
+ const res=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({...post,status,confirmed_manual:confirmed})});
+ const data=await res.json();if(!res.ok)throw new Error(data.error);return data;
+}
+async function displayTracker(){
+ applications.hidden=true;result.hidden=true;outreach.hidden=true;trackerPanel.hidden=false;
+ trackerPanel.textContent='Loading your local tracker…';
+ try{
+  const res=await fetch('/api/tracker');const data=await res.json();if(!res.ok)throw new Error(data.error);
+  trackerPanel.replaceChildren();add('h2','Tracked applications',trackerPanel);
+  if(!data.postings.length)add('p','No tracked postings yet. Save one from Applications.',trackerPanel);
+  for(const job of data.postings){
+   const row=add('p','',trackerPanel);
+   const link=add('a',job.title,row);link.href=job.url;link.target='_blank';link.rel='noopener noreferrer';
+   add('span',' · '+trackLabels[job.status]+' ',row);
+   if(job.status!=='submitted_manually'){
+    const button=add('button','Record manual submission',row);button.type='button';
+    button.onclick=async()=>{
+     if(!confirm('Only continue if you already submitted on the employer website. This will not send an application.'))return;
+     try{await trackPost({board:job.board,id:job.job_id,title:job.title,url:job.url},'submitted_manually',true);await displayTracker();}
+     catch(error){add('p',error.message,row);}
+    };
+   }
+  }
+ }catch(error){trackerPanel.textContent=error.message;}
+}
+document.getElementById('tracker-tab').onclick=displayTracker;
+document.getElementById('save-posting').onclick=async()=>{
+ const snapshot=selectedJob;if(!snapshot)return;
+ try{
+  const response=await trackPost(snapshot,'saved');
+  if(snapshot===selectedJob)trackedStatus.textContent=(response.already_tracked?'Already tracked: ':'Saved: ')+trackLabels[response.posting.status];
+ }catch(error){if(snapshot===selectedJob)trackedStatus.textContent=error.message;}
+};
 const add=(tag,value,parent=result)=>{const item=document.createElement(tag);item.textContent=value;parent.append(item);return item;};
 let reviewSeq=0, discoverySeq=0, selectionSeq=0;
 const jobResults=document.getElementById('job-results');
 const portal=document.getElementById('portal'), portalResult=document.getElementById('portal-result');
 let selectedJob=null, portalSeq=0;
-function clearPortal(){selectedJob=null;portalSeq++;portal.hidden=true;portalResult.replaceChildren();}
+function clearPortal(){selectedJob=null;portalSeq++;portal.hidden=true;portalResult.replaceChildren();trackedStatus.textContent='';}
 for(const id of ['title','company','url'])document.getElementById(id).addEventListener('input',clearPortal);
 document.getElementById('portal-form').addEventListener('submit',async event=>{
  event.preventDefault();if(!selectedJob)return;
@@ -64,6 +103,8 @@ document.getElementById('portal-form').addEventListener('submit',async event=>{
   const response=await fetch('/api/application-draft',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({...selectedJob,answers,eligibility_reviewed:document.getElementById("eligibility").checked})});
   const data=await response.json();if(seq!==portalSeq)return;if(!response.ok)throw new Error(data.error);
+  const snapshot=selectedJob;
+  try{const tracked=await trackPost(snapshot,data.preflight.state==='blocked'?'needs_review':'draft_ready');if(seq!==portalSeq)return;trackedStatus.textContent='Tracker: '+trackLabels[tracked.posting.status];}catch(error){if(seq!==portalSeq)return;trackedStatus.textContent='Draft not saved: '+error.message;}
   portalResult.replaceChildren();add('p',data.title+' · '+data.required_for_review+' required questions still need review.',portalResult);
   for(const row of data.fields)add('p',row.label+': '+(row.answer??(row.status==='attach_manually'?'attach a file manually':'review manually')),portalResult);
   if(data.manual_consent_review||data.manual_demographic_review)add('p','Review consent and optional demographic questions on the employer site.',portalResult);
@@ -100,7 +141,7 @@ document.getElementById('discover').addEventListener('submit',async event=>{
      if(!response.ok)throw new Error(detail.error);
      document.getElementById('title').value=job.title;document.getElementById('company').value=board;
      document.getElementById('url').value=job.url;jd.value=detail.description;jd.focus();
-     selectedJob={board,id:job.source_id};portal.hidden=false;
+     selectedJob={board,id:job.source_id,title:job.title,url:job.url};portal.hidden=false;
     }catch(error){if(selection===selectionSeq)add('small',error.message,row);}
     finally{notice.remove();}
    };
