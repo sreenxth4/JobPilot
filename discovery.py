@@ -59,12 +59,12 @@ def postings(payload, board, locations=PREFERRED):
             by_id[ident] = record
     return sorted(by_id.values(), key=lambda x:(x["early_career_title"],x["updated_at"],x["id"]), reverse=True)
 
-def load_feed(board, job_id=None):
+def load_feed(board, job_id=None, questions=False):
     if not isinstance(board,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}",board):
         raise ValueError("Enter the Greenhouse board name, not a URL.")
     if job_id is not None and (not isinstance(job_id,int) or job_id < 1):
         raise ValueError("Invalid job ID.")
-    suffix = "" if job_id is None else f"/{job_id}"
+    suffix = "" if job_id is None else f"/{job_id}" + ("?questions=true" if questions else "")
     req = Request(f"https://{HOST}/v1/boards/{board}/jobs{suffix}",headers={"Accept":"application/json"})
     try:
         with build_opener(NoRedirect).open(req, timeout=8) as response:

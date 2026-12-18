@@ -8,6 +8,7 @@ from jobpilot import draft
 from drafts import make_artifacts
 from discovery import discover, get_description
 from resume import KINDS, render_resume, validate_details
+from application import draft_application
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 64 * 1024
@@ -91,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
-        if self.path not in {"/api/review", "/api/discover", "/api/job-description"}:
+        if self.path not in {"/api/review", "/api/discover", "/api/job-description", "/api/application-draft"}:
             self.send_error(404)
             return
         try:
@@ -108,6 +109,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(data, dict):
                     raise ValueError("Expected a JSON object.")
                 result = {"description":get_description(data.get("board"), data.get("id"))}
+            elif self.path == "/api/application-draft":
+                result = draft_application(data)
             else:
                 result = review(data)
             self.send_body(200, "application/json", json.dumps(result).encode())

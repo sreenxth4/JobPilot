@@ -17,6 +17,13 @@ small{display:block;color:#40546a} li{margin:.35rem 0}
 <form id="discover"><label for="board">Discover live jobs from a Greenhouse employer board</label>
 <input id="board" placeholder="Employer board name, for example stripe or rubrik" pattern="[A-Za-z0-9_\-]+" required maxlength="64"><button>Find jobs</button></form>
 <div id="job-results" aria-live="polite"></div><hr>
+<details id="portal" hidden><summary>Prepare the selected employer's application form</summary>
+<form id="portal-form">
+<label for="first">First name</label><input id="first" autocomplete="given-name">
+<label for="last">Last name</label><input id="last" autocomplete="family-name">
+<label for="email">Email</label><input id="email" type="email" autocomplete="email">
+<button>Load questions and prepare draft</button>
+</form><div id="portal-result" aria-live="polite"></div></details>
 <form id="review">
 <label for="title">Job title (optional for application review)</label><input id="title" maxlength="160">
 <label for="company">Company (optional for application review)</label><input id="company" maxlength="160">
@@ -41,6 +48,27 @@ outreach.textContent='Review a job with a title and company to prepare a draft. 
 const add=(tag,value,parent=result)=>{const item=document.createElement(tag);item.textContent=value;parent.append(item);return item;};
 let reviewSeq=0, discoverySeq=0, selectionSeq=0;
 const jobResults=document.getElementById('job-results');
+const portal=document.getElementById('portal'), portalResult=document.getElementById('portal-result');
+let selectedJob=null, portalSeq=0;
+function clearPortal(){selectedJob=null;portalSeq++;portal.hidden=true;portalResult.replaceChildren();}
+for(const id of ['title','company','url'])document.getElementById(id).addEventListener('input',clearPortal);
+document.getElementById('portal-form').addEventListener('submit',async event=>{
+ event.preventDefault();if(!selectedJob)return;
+ const seq=++portalSeq, answers={};
+ for(const [k,id] of [['first_name','first'],['last_name','last'],['email','email']]){
+  const value=document.getElementById(id).value.trim();if(value)answers[k]=value;
+ }
+ portalResult.textContent='Loading public form questions…';
+ try{
+  const response=await fetch('/api/application-draft',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({...selectedJob,answers})});
+  const data=await response.json();if(seq!==portalSeq)return;if(!response.ok)throw new Error(data.error);
+  portalResult.replaceChildren();add('p',data.title+' · '+data.required_for_review+' required questions still need review.',portalResult);
+  for(const row of data.fields)add('p',row.label+': '+(row.answer??(row.status==='attach_manually'?'attach a file manually':'review manually')),portalResult);
+  if(data.manual_consent_review||data.manual_demographic_review)add('p','Review consent and optional demographic questions on the employer site.',portalResult);
+  add('p','This draft stays local. Nothing was submitted.',portalResult);
+ }catch(error){if(seq===portalSeq)portalResult.textContent=error.message;}
+});
 for(const id of ['title','company','url','jd','profile']){
  document.getElementById(id).addEventListener('input',()=>{reviewSeq++;selectionSeq++;document.getElementById('eligibility').checked=false;result.replaceChildren();result.hidden=true;outreach.textContent='Review again after changing the posting or profile.';});
 }
@@ -56,7 +84,7 @@ document.getElementById('discover').addEventListener('submit',async event=>{
    link.href=job.url;link.target='_blank';link.rel='noopener noreferrer';
    const button=add('button','Review',row);button.type='button';
    button.onclick=async ()=>{
-    const jd=document.getElementById('jd');jd.dispatchEvent(new Event('input'));
+    clearPortal();const jd=document.getElementById('jd');jd.dispatchEvent(new Event('input'));
     const selection=++selectionSeq;const notice=add('small',' Loading description…',row);
     try{
      const response=await fetch('/api/job-description',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -66,6 +94,7 @@ document.getElementById('discover').addEventListener('submit',async event=>{
      if(!response.ok)throw new Error(detail.error);
      document.getElementById('title').value=job.title;document.getElementById('company').value=board;
      document.getElementById('url').value=job.url;jd.value=detail.description;jd.focus();
+     selectedJob={board,id:job.source_id};portal.hidden=false;
     }catch(error){if(selection===selectionSeq)add('small',error.message,row);}
     finally{notice.remove();}
    };
