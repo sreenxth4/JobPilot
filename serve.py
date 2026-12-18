@@ -12,6 +12,7 @@ from resume import KINDS, render_resume, validate_details
 from resume_docx import render_docx
 from integrations.tailor import suggest, apply_reviewed
 from integrations.send import deliver, email_preview
+from eligibility import analyze_eligibility, candidate_facts
 from application import draft_application
 from tracker import track, list_posts
 from integrations.crm import run_crm
@@ -21,10 +22,12 @@ ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 64 * 1024
 
 def validate_profile(value):
-    if not isinstance(value, dict) or "facts" not in value or set(value) - {"facts", "resume"}:
+    if not isinstance(value, dict) or "facts" not in value or set(value) - {"facts", "resume", "eligibility"}:
         raise ValueError("Profile JSON must contain facts and may optionally contain résumé details.")
     if "resume" in value:
         validate_details(value["resume"])
+    if "eligibility" in value:
+        candidate_facts(value["eligibility"])
     facts = value["facts"]
     if not isinstance(facts, list) or not 1 <= len(facts) <= 300:
         raise ValueError("Profile must contain between 1 and 300 facts.")
@@ -74,6 +77,10 @@ def review(data):
                       "Other detected skills are suggestions, not a full eligibility check. " +
                       ("Your selected profile was used without saving it." if personal else "This demo uses a synthetic profile."))
     result = make_artifacts(result, data)
+    facts={**profile.get("eligibility",{}),**candidate_facts(data.get("eligibility"))}
+    result["eligibility"]=analyze_eligibility(jd,facts)
+    if result["eligibility"]["status"]=="mismatch":
+        result["outreach"]=None
     if not personal:
         if result["resume_draft"]:
             result["resume_draft"] = "DEMO ONLY — SYNTHETIC PROFILE\n" + result["resume_draft"]

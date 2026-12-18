@@ -59,6 +59,7 @@ footer{display:flex;justify-content:space-between;color:var(--muted);padding:1.1
 <label for="url">Job URL (optional)</label><input id="url" type="url" placeholder="https://example.com/jobs/123">
 <label for="jd">Job description</label><textarea id="jd" required rows="6" placeholder="Paste the full description. To check a specific skill, add a line like Required: Python, FastAPI."></textarea>
 <label for="profile">Private candidate profile (JSON)</label><input id="profile" type="file" accept=".json,application/json"><small>No file selected? JobPilot uses clearly marked sample data.</small>
+<details><summary>Check graduation and experience requirements</summary><div class="field-grid"><div><label for="grad-year">Graduation year (optional)</label><input id="grad-year" type="number" min="2020" max="2099" step="1"></div><div><label for="pro-months">Professional experience in months, excluding internships (optional)</label><input id="pro-months" type="number" min="0" max="600" step="1"></div></div></details>
 <label class="check"><input id="eligibility" type="checkbox"><span>I reviewed the full posting, including graduation year, experience, and work eligibility.</span></label>
 <details><summary>AI CRM + OutreachFlow</summary><label for="employer-domain">Official employer domain (optional)</label><input id="employer-domain" placeholder="example.com">
 <label class="check"><input id="integrate" type="checkbox"><span>Run the AI CRM review and prepare the OutreachFlow draft.</span></label>
@@ -227,7 +228,7 @@ document.getElementById('portal-form').addEventListener('submit',async event=>{
   add('p','This draft stays local. Nothing was submitted.',portalResult);
  }catch(error){if(seq===portalSeq)portalResult.textContent=error.message;}
 });
-for(const id of ['title','company','url','jd','profile']){
+for(const id of ['title','company','url','jd','profile','grad-year','pro-months']){
  document.getElementById(id).addEventListener('input',()=>{reviewSeq++;selectionSeq++;reviewButton.disabled=false;reviewButton.textContent='Review application';document.getElementById('eligibility').checked=false;result.replaceChildren();result.hidden=true;outreach.textContent='Review again after changing the posting or profile.';});
 }
 document.getElementById('discover').addEventListener('submit',async event=>{
@@ -282,6 +283,12 @@ form.addEventListener('submit', async event=>{
   const file=document.getElementById('profile').files[0];
   if(file&&file.size>60000)throw new Error('Profile JSON is too large.');
   const body={jd:document.getElementById('jd').value,source_url:document.getElementById('url').value,title:document.getElementById('title').value,company:document.getElementById('company').value,eligibility_reviewed:document.getElementById('eligibility').checked,integration_preview:document.getElementById('integrate').checked,employer_domain:document.getElementById('employer-domain').value,lookup_recruiters:document.getElementById('recruiter-lookup').checked,export_docx:true,ai_tailor:document.getElementById('ai-tailor').checked};
+  const eligibilityDetails={};
+  for(const [id,key] of [['grad-year','graduation_year'],['pro-months','professional_months']]){
+   const input=document.getElementById(id);
+   if(input.value.trim()!=='')eligibilityDetails[key]=Number(input.value);
+  }
+  body.eligibility=eligibilityDetails;
   document.getElementById('ai-tailor').checked=false;
   document.getElementById('recruiter-lookup').checked=false;
   if(file)body.profile=JSON.parse(await file.text());
@@ -331,6 +338,13 @@ form.addEventListener('submit', async event=>{
      }catch(error){if(seq===reviewSeq)add('p',error.message);}
     };
    }
+  }
+  if(data.eligibility?.checks.length){
+   add('h3','Eligibility signals');
+   add('p',data.eligibility.note);
+   const list=add('ul','');
+   const labels={matches:'Matches supplied facts',mismatch:'Does not match',needs_review:'Needs review',preference_only:'Preference only'};
+   for(const row of data.eligibility.checks)add('li',row.label+' · '+labels[row.status]+' — '+row.evidence,list);
   }
   add('h3','Requirement coverage');
   const counts=data.required_coverage;
@@ -391,7 +405,7 @@ document.getElementById('demo-button').addEventListener('click',()=>{
  for(const [id,value] of Object.entries(example)){
   const el=document.getElementById(id);el.value=value;el.dispatchEvent(new Event('input'));
  }
- const profile=document.getElementById('profile');profile.value='';profile.dispatchEvent(new Event('input'));
+ for(const id of ['profile','grad-year','pro-months']){const input=document.getElementById(id);input.value='';input.dispatchEvent(new Event('input'));}
  for(const id of ['integrate','recruiter-lookup','ai-tailor','eligibility'])document.getElementById(id).checked=false;
  document.getElementById('jd').focus();
 });</script></body></html>

@@ -19,11 +19,26 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 class PlainText(HTMLParser):
+    BLOCKS={"p","div","li","ul","ol","section","br","h1","h2","h3","h4","h5","h6","tr"}
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.parts = []
+        self.parts=[]
+        self.ignored=0
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script","style"}:
+            self.ignored+=1
+        elif not self.ignored and tag in self.BLOCKS:
+            self.parts.append("\n")
+    def handle_endtag(self, tag):
+        if tag in {"script","style"} and self.ignored:
+            self.ignored-=1
+        elif not self.ignored and tag in self.BLOCKS:
+            self.parts.append("\n")
     def handle_data(self, data):
-        self.parts.append(data.strip())
+        if not self.ignored:
+            self.parts.append(re.sub(r"\s+"," ",data))
+    def text(self):
+        return "\n".join(part.strip() for part in "".join(self.parts).splitlines() if part.strip())
 
 def postings(payload, board, locations=PREFERRED):
     if not isinstance(payload, dict) or not isinstance(payload.get("jobs"), list):
@@ -54,7 +69,7 @@ def postings(payload, board, locations=PREFERRED):
         updated = item.get("updated_at")
         updated = updated if isinstance(updated,str) else ""
         record = {"id": f"greenhouse:{board}:{ident}", "title":title,"location":city,"url":url,"source_id":ident,"board":board.casefold(),
-                  "updated_at":updated,"description":"\n".join(filter(None,parser.parts))[:12000],
+                  "updated_at":updated,"description":parser.text()[:12000],
                   "eligibility":"unverified","early_career_title":bool(EARLY.search(title))}
         if ident not in by_id or updated > by_id[ident]["updated_at"]:
             by_id[ident] = record
@@ -89,7 +104,7 @@ def get_description(board, job_id):
     from html import unescape
     parser = PlainText()
     parser.feed(unescape(description[:100000]))
-    return "\n".join(filter(None,parser.parts))[:12000]
+    return parser.text()[:12000]
 
 DEFAULT_BOARDS=("stripe","rubrik","superapp")
 
