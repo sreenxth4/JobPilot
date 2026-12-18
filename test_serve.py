@@ -15,6 +15,16 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result["missing_required"], ["2"])
         self.assertFalse(result["submitted"])
 
+    def test_custom_profile_replaces_sample(self):
+        own = {"facts":[{"id":"mine","skills":["Python"],"text":"Custom evidence."}]}
+        result = review({"jd":"Required: Python, FastAPI","profile":own})
+        self.assertEqual(result["missing_required"], ["2"])
+        self.assertEqual(result["resume_points"], [{"evidence_id":"mine","text":"Custom evidence."}])
+
+    def test_invalid_profile_rejected(self):
+        with self.assertRaises(ValueError):
+            review({"jd":"Python","profile":{"facts":[{"id":"bad","skills":"Python","text":"Bad."}]}})
+
     def test_browser_entry_point_and_review_route(self):
         with ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
             worker=threading.Thread(target=server.serve_forever,daemon=True)

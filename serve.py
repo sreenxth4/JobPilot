@@ -9,6 +9,23 @@ from jobpilot import draft
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 64 * 1024
 
+def validate_profile(value):
+    if not isinstance(value, dict) or set(value) != {"facts"}:
+        raise ValueError("Profile JSON must contain a facts list only.")
+    facts = value["facts"]
+    if not isinstance(facts, list) or not 1 <= len(facts) <= 300:
+        raise ValueError("Profile must contain between 1 and 300 facts.")
+    for fact in facts:
+        if not isinstance(fact, dict) or set(fact) != {"id", "skills", "text"}:
+            raise ValueError("Each fact must contain id, skills, and text.")
+        if any(not isinstance(fact[k], str) or not fact[k].strip() for k in ("id", "text")):
+            raise ValueError("Fact ID and text must be nonempty strings.")
+        if not isinstance(fact["skills"], list) or any(
+            not isinstance(s, str) or not s.strip() for s in fact["skills"]
+        ):
+            raise ValueError("Skills must be a list of nonempty strings.")
+    return value
+
 def review(data):
     if not isinstance(data, dict):
         raise ValueError("Expected a JSON object.")
@@ -18,7 +35,8 @@ def review(data):
         raise ValueError("Paste a job description or a list of requirements.")
     if url and not url.startswith(("https://", "http://")):
         raise ValueError("Job URL must begin with https:// or http://.")
-    profile = json.loads((ROOT / "examples/profile.json").read_text(encoding="utf-8"))
+    personal = "profile" in data
+    profile = validate_profile(data["profile"]) if personal else json.loads((ROOT / "examples/profile.json").read_text(encoding="utf-8"))
     skills = sorted({s for fact in profile["facts"] for s in fact["skills"]}, key=str.casefold)
     requirements = []
     for line in jd.splitlines():
@@ -36,8 +54,8 @@ def review(data):
     result = draft({"id":"manual-review","source_url":url,"requirements":requirements}, profile)
     result["state"] = "needs_review"
     result["note"] = ("Only lines marked Required: are evaluated as hard requirements. "
-                      "Other detected skills are suggestions, not a full eligibility check. "
-                      "This demo uses a synthetic profile.")
+                      "Other detected skills are suggestions, not a full eligibility check. " +
+                      ("Your selected profile was used without saving it." if personal else "This demo uses a synthetic profile."))
     return result
 
 class Handler(BaseHTTPRequestHandler):

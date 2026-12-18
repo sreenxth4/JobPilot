@@ -10,9 +10,10 @@ button{background:#185d52;color:white;border:0;border-radius:6px;padding:.7rem 1
 small{display:block;color:#40546a} li{margin:.35rem 0}
 </style>
 <main>
-<h1>JobPilot</h1><small>Applications · Offline preview · Synthetic profile</small>
+<h1>JobPilot</h1><small>Applications · Offline preview · Profile stays local</small>
 <section><form id="review">
 <label for="url">Job URL (optional)</label><input id="url" type="url" placeholder="https://example.com/jobs/123">
+<label for="profile">Candidate profile JSON (optional; uses sample if not selected)</label><input id="profile" type="file" accept=".json,application/json">
 <label for="jd">Job description</label>
 <textarea id="jd" required rows="7" placeholder="Paste a job description, or list requirements as:&#10;Required: Python, FastAPI&#10;Optional: React"></textarea>
 <button>Review draft</button></form></section>
@@ -25,8 +26,12 @@ form.addEventListener('submit', async event=>{
  event.preventDefault();
  result.hidden=false;result.replaceChildren();add('p','Reviewing…');
  try{
+  const file=document.getElementById('profile').files[0];
+  if(file&&file.size>60000)throw new Error('Profile JSON is too large.');
+  const body={jd:document.getElementById('jd').value,source_url:document.getElementById('url').value};
+  if(file)body.profile=JSON.parse(await file.text());
   const response=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({jd:document.getElementById('jd').value,source_url:document.getElementById('url').value})});
+   body:JSON.stringify(body)});
   const data=await response.json();
   if(!response.ok)throw new Error(data.error||'Review failed.');
   result.replaceChildren();add('h2','Application draft');add('p',data.note);
@@ -38,6 +43,15 @@ form.addEventListener('submit', async event=>{
   const facts=add('ul','');
   for(const point of data.resume_points)add('li',point.text,facts);
   if(!data.resume_points.length)add('p','No matching facts selected.');
+  if(data.resume_points.length){
+   const button=add('button','Download matched résumé bullets');
+   button.addEventListener('click',()=>{
+    const body=data.resume_points.map(point=>'• '+point.text).join('\n');
+    const url=URL.createObjectURL(new Blob([body],{type:'text/plain'}));
+    const link=document.createElement('a');link.href=url;link.download='matched-resume-bullets.txt';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+   });
+  }
   add('p','Nothing submitted.');
  }catch(error){result.replaceChildren();add('p',error.message);}
 });
