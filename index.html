@@ -13,13 +13,18 @@ small{display:block;color:#40546a} li{margin:.35rem 0}
 <h1>JobPilot</h1><small>Applications · Offline preview · Profile stays local</small>
 <nav aria-label="Workflow"><button id="applications-tab" type="button">Applications</button> <button id="outreach-tab" type="button">Outreach</button></nav>
 <section id="outreach-panel" hidden aria-live="polite"></section>
-<section id="applications-panel"><form id="review">
+<section id="applications-panel">
+<form id="discover"><label for="board">Discover live jobs from a Greenhouse employer board</label>
+<input id="board" placeholder="Employer board name, for example cloudflare" pattern="[A-Za-z0-9_\-]+" required maxlength="64"><button>Find jobs</button></form>
+<div id="job-results" aria-live="polite"></div><hr>
+<form id="review">
 <label for="title">Job title (optional for application review)</label><input id="title" maxlength="160">
 <label for="company">Company (optional for application review)</label><input id="company" maxlength="160">
 <label for="url">Job URL (optional)</label><input id="url" type="url" placeholder="https://example.com/jobs/123">
 <label for="profile">Candidate profile JSON (optional; uses sample if not selected)</label><input id="profile" type="file" accept=".json,application/json">
 <label for="jd">Job description</label>
 <textarea id="jd" required rows="7" placeholder="Paste a job description, or list requirements as:&#10;Required: Python, FastAPI&#10;Optional: React"></textarea>
+<label><input id="eligibility" type="checkbox" style="width:auto;display:inline"> I checked the full job requirements, including experience and graduation year, for this posting.</label>
 <button>Review draft</button></form></section>
 <section id="result" hidden aria-live="polite"></section>
 </main>
@@ -34,17 +39,41 @@ document.getElementById('applications-tab').onclick=()=>switchPage(false);
 document.getElementById('outreach-tab').onclick=()=>switchPage(true);
 outreach.textContent='Review a job with a title and company to prepare a draft. Nothing will be sent.';
 const add=(tag,value,parent=result)=>{const item=document.createElement(tag);item.textContent=value;parent.append(item);return item;};
+let reviewSeq=0, discoverySeq=0;
+const jobResults=document.getElementById('job-results');
+for(const id of ['title','company','url','jd','profile']){
+ document.getElementById(id).addEventListener('input',()=>{reviewSeq++;document.getElementById('eligibility').checked=false;result.replaceChildren();result.hidden=true;outreach.textContent='Review again after changing the posting or profile.';});
+}
+document.getElementById('discover').addEventListener('submit',async event=>{
+ event.preventDefault();const seq=++discoverySeq;jobResults.textContent='Looking up live openings…';
+ try{
+  const res=await fetch('/api/discover',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({board:document.getElementById('board').value})});
+  const data=await res.json();if(seq!==discoverySeq)return;if(!res.ok)throw new Error(data.error);
+  jobResults.replaceChildren();add('p',data.jobs.length+' matches for India, Hyderabad, or Bengaluru. Eligibility not verified.',jobResults);
+  for(const job of data.jobs){
+   const row=add('p','',jobResults),link=add('a',job.title+' · '+job.location,row);
+   link.href=job.url;link.target='_blank';link.rel='noopener noreferrer';
+   const button=add('button','Review',row);button.type='button';
+   button.onclick=()=>{
+    document.getElementById('title').value=job.title;document.getElementById('company').value=document.getElementById('board').value;
+    document.getElementById('url').value=job.url;document.getElementById('jd').value=job.description;
+    document.getElementById('jd').dispatchEvent(new Event('input'));document.getElementById('jd').focus();
+   };
+  }
+ }catch(error){if(seq===discoverySeq)jobResults.textContent=error.message;}
+});
 form.addEventListener('submit', async event=>{
- event.preventDefault();
+ event.preventDefault(); const seq=++reviewSeq;
  result.hidden=false;result.replaceChildren();outreach.textContent='Waiting for the current review.';add('p','Reviewing…');
  try{
   const file=document.getElementById('profile').files[0];
   if(file&&file.size>60000)throw new Error('Profile JSON is too large.');
-  const body={jd:document.getElementById('jd').value,source_url:document.getElementById('url').value,title:document.getElementById('title').value,company:document.getElementById('company').value};
+  const body={jd:document.getElementById('jd').value,source_url:document.getElementById('url').value,title:document.getElementById('title').value,company:document.getElementById('company').value,eligibility_reviewed:document.getElementById('eligibility').checked};
   if(file)body.profile=JSON.parse(await file.text());
   const response=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify(body)});
-  const data=await response.json();
+  const data=await response.json();if(seq!==reviewSeq)return;
   if(!response.ok)throw new Error(data.error||'Review failed.');
   result.replaceChildren();add('h2','Application draft');add('p',data.note);
   add('h3','Requirement coverage');
@@ -71,9 +100,9 @@ form.addEventListener('submit', async event=>{
   if(data.outreach){
    add('p','Subject: '+data.outreach.subject,outreach);
    const body=add('div',data.outreach.body,outreach);body.style.whiteSpace='pre-wrap';
-  }else add('p','Add the job title and company, and resolve any missing required skills before preparing outreach.',outreach);
+  }else add('p','Use a real profile, mark required skills, and confirm you checked the full posting before preparing outreach.',outreach);
   add('p','Nothing sent.',outreach);
   add('p','Nothing submitted.');
- }catch(error){outreach.textContent='Review failed. No draft created.';result.replaceChildren();add('p',error.message);}
+ }catch(error){if(seq!==reviewSeq)return;outreach.textContent='Review failed. No draft created.';result.replaceChildren();add('p',error.message);}
 });
 </script></html>

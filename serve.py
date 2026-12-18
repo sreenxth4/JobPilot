@@ -6,6 +6,7 @@ import re
 import sys
 from jobpilot import draft
 from drafts import make_artifacts
+from discovery import discover
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 64 * 1024
@@ -57,7 +58,14 @@ def review(data):
     result["note"] = ("Only lines marked Required: are evaluated as hard requirements. "
                       "Other detected skills are suggestions, not a full eligibility check. " +
                       ("Your selected profile was used without saving it." if personal else "This demo uses a synthetic profile."))
-    return make_artifacts(result, data)
+    result = make_artifacts(result, data)
+    if not personal:
+        if result["resume_draft"]:
+            result["resume_draft"] = "DEMO ONLY — SYNTHETIC PROFILE\n" + result["resume_draft"]
+        result["outreach"] = None
+    elif data.get("eligibility_reviewed") is not True or not result["required_coverage"]["checked"]:
+        result["outreach"] = None
+    return result
 
 class Handler(BaseHTTPRequestHandler):
     def send_body(self, status, mime, body):
@@ -75,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
-        if self.path != "/api/review":
+        if self.path not in {"/api/review", "/api/discover"}:
             self.send_error(404)
             return
         try:
@@ -84,7 +92,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_body(413, "application/json", b'{"error":"Request too large or empty."}')
                 return
             data = json.loads(self.rfile.read(length))
-            self.send_body(200, "application/json", json.dumps(review(data)).encode())
+            if self.path == "/api/discover":
+                if not isinstance(data, dict):
+                    raise ValueError("Expected a JSON object.")
+                result = {"jobs": discover(data.get("board"))[:30]}
+            else:
+                result = review(data)
+            self.send_body(200, "application/json", json.dumps(result).encode())
         except (ValueError, UnicodeError) as error:
             self.send_body(400, "application/json", json.dumps({"error": str(error)}).encode())
 

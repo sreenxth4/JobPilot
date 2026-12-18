@@ -1,0 +1,81 @@
+"""Read-only discovery from the documented public Greenhouse Job Board API."""
+from html.parser import HTMLParser
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import Request, HTTPRedirectHandler, build_opener
+import json
+import re
+
+HOST = "boards-api.greenhouse.io"
+MAX_FEED = 8 * 1024 * 1024
+PREFERRED = ("hyderabad", "bengaluru", "bangalore", "india")
+TARGET = re.compile(r"\b(?:software|sde|backend|back-end|python|machine learning|ai|data engineer)\b", re.I)
+SENIOR = re.compile(r"\b(?:senior|staff|principal|director|manager|architect|lead|head)\b", re.I)
+EARLY = re.compile(r"\b(?:junior|associate|graduate|intern|entry|new grad|engineer i)\b", re.I)
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+class PlainText(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+    def handle_data(self, data):
+        self.parts.append(data.strip())
+
+def postings(payload, board, locations=PREFERRED):
+    if not isinstance(payload, dict) or not isinstance(payload.get("jobs"), list):
+        raise ValueError("Job board returned an unexpected format.")
+    by_id = {}
+    for item in payload["jobs"]:
+        if not isinstance(item, dict):
+            continue
+        ident, title, location, url = (item.get(key) for key in ("id","title","location","absolute_url"))
+        city = location.get("name") if isinstance(location, dict) else None
+        if not isinstance(ident, int) or not all(isinstance(s, str) for s in (title,city,url)):
+            continue
+        try:
+            parsed = urlsplit(url)
+            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+                continue
+        except ValueError:
+            continue
+        if not TARGET.search(title) or SENIOR.search(title):
+            continue
+        if locations and not any(x.casefold() in city.casefold() for x in locations):
+            continue
+        description = item.get("content")
+        parser = PlainText()
+        if isinstance(description,str):
+            from html import unescape
+            parser.feed(unescape(description[:100000]))
+        updated = item.get("updated_at")
+        updated = updated if isinstance(updated,str) else ""
+        record = {"id": f"greenhouse:{board}:{ident}", "title":title,"location":city,"url":url,
+                  "updated_at":updated,"description":"\n".join(filter(None,parser.parts))[:12000],
+                  "eligibility":"unverified","early_career_title":bool(EARLY.search(title))}
+        if ident not in by_id or updated > by_id[ident]["updated_at"]:
+            by_id[ident] = record
+    return sorted(by_id.values(), key=lambda x:(x["early_career_title"],x["updated_at"],x["id"]), reverse=True)
+
+def discover(board, locations=PREFERRED):
+    if not isinstance(board,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}",board):
+        raise ValueError("Enter the Greenhouse board name, not a URL.")
+    req = Request(f"https://{HOST}/v1/boards/{board}/jobs?content=true",headers={"Accept":"application/json"})
+    try:
+        with build_opener(NoRedirect).open(req, timeout=8) as response:
+            raw = response.read(MAX_FEED+1)
+            if len(raw)>MAX_FEED:
+                raise ValueError("The employer feed is too large to process.")
+    except (HTTPError, URLError, TimeoutError) as exc:
+        raise ValueError("The employer feed could not be reached. Check its board name or try again.") from exc
+    return postings(json.loads(raw), board, locations)
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("board")
+    parser.add_argument("--all-locations",action="store_true")
+    options = parser.parse_args()
+    print(json.dumps(discover(options.board, () if options.all_locations else PREFERRED),indent=2))

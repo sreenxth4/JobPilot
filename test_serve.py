@@ -16,7 +16,7 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(result["submitted"])
 
     def test_outreach_and_resume_excerpt_use_exact_evidence(self):
-        out = review({"jd":"Required: FastAPI","title":"Backend Engineer","company":"Example Co"})
+        out = review({"jd":"Required: FastAPI","title":"Backend Engineer","company":"Example Co","eligibility_reviewed":True,"profile":{"facts":[{"id":"one","skills":["FastAPI"],"text":"Built a FastAPI API."}]}})
         self.assertIn("Backend Engineer at Example Co",out["resume_draft"])
         self.assertIn(out["resume_points"][0]["text"],out["outreach"]["body"])
         self.assertFalse(out["outreach"]["sent"])
@@ -27,6 +27,14 @@ class ReviewTests(unittest.TestCase):
         self.assertIsNone(out["outreach"])
         self.assertNotIn("Kubernetes",out["resume_draft"])
         self.assertEqual(out["required_coverage"],{"checked":2,"supported":1})
+
+    def test_sample_and_unreviewed_outreach_are_blocked(self):
+        sample = review({"jd":"Required: FastAPI","title":"Engineer","company":"Example","eligibility_reviewed":True})
+        self.assertIsNone(sample["outreach"])
+        self.assertTrue(sample["resume_draft"].startswith("DEMO ONLY"))
+        profile = {"facts":[{"id":"one","skills":["FastAPI"],"text":"Built a FastAPI API."}]}
+        self.assertIsNone(review({"jd":"We use FastAPI.","title":"Engineer","company":"Example",
+                                  "eligibility_reviewed":True,"profile":profile})["outreach"])
 
     def test_invalid_company_rejected(self):
         with self.assertRaises(ValueError):
