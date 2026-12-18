@@ -2,11 +2,12 @@
 import re
 
 YEAR=r"20[2-9][0-9]"
-DEGREE=re.compile(rf"\b(?:graduate|graduated|graduation|degree\s+completed|complete\s+your\s+degree)\s+(by|after)\s+(?:[A-Za-z]{{3,9}}\s+)?({YEAR})\b",re.I)
+DEGREE=re.compile(rf"\b(?:graduate|graduated|graduation(?:\s+date)?|degree\s+completed|complete\s+your\s+degree)\s+(by|after)\s+(?:[A-Za-z]{{3,9}}\s+)?({YEAR})\b",re.I)
 DEGREE_OBTAINED=re.compile(rf"\bdegree\b[^.;\n]{{0,150}}?\bobtained\s+(by)\s+(?:[A-Za-z]{{3,9}}\s+)?({YEAR})\b",re.I)
 COHORT=re.compile(rf"\bgraduat(?:ing|e|ed)\s+in\s+({YEAR}(?:\s*(?:or\s+|and\s+|,\s*){YEAR})*)\b",re.I)
 EXP=re.compile(r"\b(at least|minimum(?: of)?|no more than|at most|up to|maximum(?: of)?)\s+(\d{1,2})\s*(years?|months?)(?:\s+of)?\s+((?:(?:full[- ]time|professional|production|industry|relevant|work)\s+){0,4})experience\b",re.I)
 RANGE=re.compile(r"\b(\d{1,2})(?:\s*[–-]\s*\d{1,2}|\+)?\s*(years?|months?)(?:\s+of)?\s+(?:(?:full[- ]time|professional|production|industry|relevant|work)\s+){0,4}experience\b",re.I)
+REVERSED=re.compile(r"\bminimum\s+(?:(?:professional|full[- ]time)\s+)?experience\s+of\s+(\d{1,2})(?:\s*[–-]\s*\d{1,2}|\+)?\s*(years?|months?)\b",re.I)
 PREFERRED=re.compile(r"\b(?:preferred|nice to have|nice-to-have|a plus|ideally|bonus)\b",re.I)
 
 def candidate_facts(raw):
@@ -58,6 +59,10 @@ def analyze_eligibility(jd,facts=None):
             scope="professional experience" if known else "experience (confirm scope)"
             add(f"{'Maximum' if upper else 'Minimum'} {bound} months of {scope}",line,decision,preferred)
             if not upper and bound>24:
+                add("Outside early-career target",line,False,preferred)
+        for match in REVERSED.finditer(line):
+            bound=int(match[1])*(12 if match[2].lower().startswith("year") else 1)
+            if bound>24:
                 add("Outside early-career target",line,False,preferred)
         quantified=list(EXP.finditer(line))
         for match in RANGE.finditer(line):

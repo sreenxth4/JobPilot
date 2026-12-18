@@ -32,5 +32,10 @@ class EligibilityTests(unittest.TestCase):
         html.feed('<h3>Minimum requirements</h3><p>Degree in CS, obtained by <strong>summer 2027</strong>.</p><p>At least <b>4 years</b> of production experience.</p>')
         checks=analyze_eligibility(html.text(),{"graduation_year":2026})["checks"]
         self.assertEqual([x["status"] for x in checks],["matches","needs_review","mismatch"])
+    def test_reverse_minimum_and_graduation_date_preference(self):
+        hard=analyze_eligibility("Minimum experience of 4-6 years required in ML Ops.")
+        self.assertEqual(hard["status"],"mismatch")
+        preferred=analyze_eligibility("Preferred graduation date after May 2024.",{"graduation_year":2026})
+        self.assertEqual(preferred["checks"][0]["status"],"preference_only")
     def test_bound_validation(self):
         with self.assertRaises(ValueError):candidate_facts({"professional_months":True})
