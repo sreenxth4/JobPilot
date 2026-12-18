@@ -1,0 +1,1 @@
+{"id":"example-123","source_url":"https://example.com/jobs/123","requirements":[{"id":"api","skill":"FastAPI","required":true},{"id":"platform","skill":"Kubernetes","required":false}]}
