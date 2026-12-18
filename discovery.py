@@ -11,7 +11,7 @@ MAX_FEED = 8 * 1024 * 1024
 PREFERRED = ("hyderabad", "bengaluru", "bangalore", "india")
 TARGET = re.compile(r"\b(?:software|sde|backend|back-end|python|machine learning|ai|data engineer)\b", re.I)
 SENIOR = re.compile(r"\b(?:senior|sr|staff|principal|director|manager|architect|lead|head)\b", re.I)
-EARLY = re.compile(r"\b(?:junior|associate|graduate|intern|entry|new grad|engineer i)\b", re.I)
+EARLY = re.compile(r"\b(?:junior|associate|graduate|intern|entry|early careers?|new grad|engineer i)\b", re.I)
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):

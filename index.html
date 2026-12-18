@@ -61,11 +61,16 @@ document.getElementById('portal-form').addEventListener('submit',async event=>{
  portalResult.textContent='Loading public form questions…';
  try{
   const response=await fetch('/api/application-draft',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...selectedJob,answers})});
+   body:JSON.stringify({...selectedJob,answers,eligibility_reviewed:document.getElementById("eligibility").checked})});
   const data=await response.json();if(seq!==portalSeq)return;if(!response.ok)throw new Error(data.error);
   portalResult.replaceChildren();add('p',data.title+' · '+data.required_for_review+' required questions still need review.',portalResult);
   for(const row of data.fields)add('p',row.label+': '+(row.answer??(row.status==='attach_manually'?'attach a file manually':'review manually')),portalResult);
   if(data.manual_consent_review||data.manual_demographic_review)add('p','Review consent and optional demographic questions on the employer site.',portalResult);
+  add('h3','Submission dry run',portalResult);
+  if(data.preflight.blockers.length){
+   const list=add('ul','',portalResult);
+   for(const issue of data.preflight.blockers)add('li',issue,list);
+  }else add('p','No blockers detected in the published form. Submit manually on the employer site if you choose.',portalResult);
   add('p','This draft stays local. Nothing was submitted.',portalResult);
  }catch(error){if(seq===portalSeq)portalResult.textContent=error.message;}
 });

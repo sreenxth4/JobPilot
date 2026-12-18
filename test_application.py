@@ -15,6 +15,20 @@ class ApplicationTests(unittest.TestCase):
         self.assertEqual(out["required_for_review"],2)
         self.assertTrue(out["manual_consent_review"])
         self.assertFalse(out["submitted"])
+    def test_preflight_refuses_missing_fields_and_does_not_submit(self):
+        with patch("application.load_feed",return_value=POST):
+            out=draft_application({"board":"example","id":123,"eligibility_reviewed":True,
+                                   "answers":{"first_name":"Example"}})
+        self.assertTrue(any("Resume" in x for x in out["preflight"]["blockers"]))
+        self.assertEqual(out["preflight"]["state"],"blocked")
+        self.assertFalse(out["preflight"]["submitted"])
+    def test_complete_form_is_only_ready_for_manual_submission(self):
+        single={"id":123,"questions":[POST["questions"][0]]}
+        with patch("application.load_feed",return_value=single):
+            out=draft_application({"board":"example","id":123,"eligibility_reviewed":True,
+                                   "answers":{"first_name":"Example"}})
+        self.assertEqual(out["preflight"]["state"],"ready_for_manual_submission")
+        self.assertFalse(out["preflight"]["submitted"])
     def test_job_mismatch_rejected(self):
         with self.assertRaises(ValueError): plan_form(POST,321,{})
     def test_candidate_data_never_passed_to_fetcher(self):

@@ -15,3 +15,5 @@ Live discovery uses the public Greenhouse board API. Enter an employer board slu
 Profiles may optionally contain a `resume` record with `name`, `contact`, `summary`, `education`, and `certifications`. Facts may specify a `kind` (`experience`, `projects`, or `other`) and a `group`. When a private profile includes a name, JobPilot can export a full plain-text résumé. It prioritizes sourced evidence for the posting, retains the other source facts and education, and does not generate unsupported text. See `examples/full-profile.json` for a synthetic example.
 
 Selecting a live posting also enables an optional local application-form draft. JobPilot reads the employer's published questions, prefills only explicitly supplied basic contact fields, and leaves custom answers, file upload, legal consent, and demographics for review. It does not post candidate data to Greenhouse or submit applications.
+
+The submission dry run lists missing fields or attachments, unchecked eligibility, and consent that still needs review. Even a clear dry run never sends an application; its success state means ready for manual submission only.

@@ -1,6 +1,7 @@
 """Prefill a local draft from a public Greenhouse form definition. No writes."""
 import re
 from discovery import load_feed
+from preflight import preflight
 
 BASIC = {"first_name", "last_name", "email", "phone", "linkedin_url", "website"}
 SUPPORTED_TYPES = {"input_text", "textarea"}
@@ -39,6 +40,8 @@ def plan_form(post, expected_id, answers):
                     entry.update(answer=answers[key],status="prefilled")
                 elif field.get("type") == "input_file":
                     entry["status"] = "attach_manually"
+            if group == "questions" and fields and any(field.get("type") == "input_file" for field in fields):
+                entry["status"] = "attach_manually"
             rows.append(entry)
     demographics = post.get("demographic_questions")
     consent = post.get("data_compliance")
@@ -54,4 +57,6 @@ def draft_application(data):
     answers = validate_answers(data.get("answers",{}))
     if isinstance(job_id,bool) or not isinstance(job_id,int) or job_id<1:
         raise ValueError("Select a real posting before building its application draft.")
-    return plan_form(load_feed(board,job_id,questions=True),job_id,answers)
+    result = plan_form(load_feed(board,job_id,questions=True),job_id,answers)
+    result["preflight"] = preflight(result,data.get("eligibility_reviewed",False))
+    return result
