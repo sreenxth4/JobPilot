@@ -38,12 +38,13 @@ class GroqRateLimitError(Exception):
         )
 
 
-def get_groq_llm(*, max_tokens: int, temperature: float = 0.3):
+def get_groq_llm(*, max_tokens: int, temperature: float = 0.3, timeout: float = 15.0):
     """Create a Groq chat model with conservative output limits."""
     return ChatGroq(
         model=os.getenv("GROQ_MODEL", DEFAULT_MODEL),
         temperature=temperature,
         max_retries=0,
+        timeout=timeout,
         max_tokens=max_tokens,
         api_key=os.getenv("GROQ_API_KEY"),
     )

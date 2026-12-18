@@ -10,6 +10,7 @@ from drafts import make_artifacts
 from discovery import discover, get_description
 from resume import KINDS, render_resume, validate_details
 from resume_docx import render_docx
+from integrations.tailor import suggest, apply_reviewed
 from application import draft_application
 from tracker import track, list_posts
 from integrations.crm import run_crm
@@ -84,6 +85,14 @@ def review(data):
     if data.get("integration_preview") is True:
         crm = run_crm({"title":data.get("title"),"company":data.get("company"),"review":result})
         result["integration"] = {"crm":crm,"outreach":prepare_outreach(crm,result["outreach"],data.get("employer_domain") or None,data.get("lookup_recruiters") is True)}
+    if data.get("ai_tailor") is True:
+        if not personal:
+            result["ai_suggestions_error"] = "Load your local profile before requesting AI suggestions."
+        else:
+            try:
+                result["ai_suggestions"] = suggest(jd,result["resume_points"])
+            except ValueError as exc:
+                result["ai_suggestions_error"] = str(exc)
     return result
 
 class Handler(BaseHTTPRequestHandler):
@@ -117,7 +126,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get_content_type() != "application/json":
             self.send_body(415, "application/json", b'{"error":"Expected application/json."}')
             return
-        if self.path not in {"/api/review", "/api/discover", "/api/job-description", "/api/application-draft", "/api/track"}:
+        if self.path not in {"/api/review", "/api/discover", "/api/job-description", "/api/application-draft", "/api/track", "/api/resume-export"}:
             self.send_error(404)
             return
         try:
@@ -136,6 +145,11 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"description":get_description(data.get("board"), data.get("id"))}
             elif self.path == "/api/application-draft":
                 result = draft_application(data)
+            elif self.path == "/api/resume-export":
+                if not isinstance(data,dict):
+                    raise ValueError("Expected a JSON object.")
+                revised=apply_reviewed(data.get("resume"),data.get("edits"))
+                result={"resume_docx":base64.b64encode(render_docx(revised)).decode("ascii")}
             elif self.path == "/api/track":
                 result = track(data)
             else:
