@@ -47,3 +47,7 @@ Use Applications to scan up to five Greenhouse boards. Leave the list blank to u
 ### Start the release locally
 
 On Windows, double-click `Start-JobPilot.cmd`. On other systems run `python launch.py`. Both open a loopback-only web page. Optional integrations use the install instructions above. Do not put keys in this repository. To reuse the tracker from a previous checkout, set the local `JOBPILOT_TRACKER_DB` environment variable to that database path before launching.
+
+### Optional Greenhouse Form Assist for Edge or Chrome
+
+In a verified Greenhouse posting, load its form questions, enter the contact fields you want to reuse, and select **Download form-fill file**. The file contains personal information; do not commit or share it. Install the `browser-assist` folder as an unpacked extension in your own browser, then open the exact posting, invoke JobPilot Form Assist, choose the file, inspect its fields, and click **Fill these contact fields**. It uses `activeTab` and does not request permanent website access. It only fills empty first-name, last-name, email and phone fields when the current job ID and employer board match. It never fills eligibility, demographic or consent questions, never attaches a résumé, and never submits. The extension is optional; the application checklist works without installation.

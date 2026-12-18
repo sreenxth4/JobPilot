@@ -210,6 +210,20 @@ document.getElementById('portal-form').addEventListener('submit',async event=>{
    const a=document.createElement('a');a.href=href;a.download='jobpilot-application-checklist.txt';a.click();
    setTimeout(()=>URL.revokeObjectURL(href),1000);
   };
+  let hosted;
+  try{
+   const target=new URL(snapshot.url),m=target.pathname.match(/^\/([a-z0-9_-]+)\/jobs\/(\d+)\/?$/i);
+   hosted=target.protocol==='https:'&&['job-boards.greenhouse.io','boards.greenhouse.io'].includes(target.hostname)&&!target.username&&!target.password&&!target.port&&m&&m[1].toLowerCase()===snapshot.board.toLowerCase()&&m[2]===String(snapshot.id);
+  }catch{hosted=false;}
+  if(hosted&&Object.keys(answers).length){
+   const assist=add('button','Download form-fill file',portalResult);assist.className='secondary';
+   assist.onclick=()=>{
+    const packet={kind:'jobpilot-form-assist-v1',board:snapshot.board.toLowerCase(),id:snapshot.id,url:snapshot.url,answers};
+    const href=URL.createObjectURL(new Blob([JSON.stringify(packet,null,2)],{type:'application/json'}));
+    const a=document.createElement('a');a.href=href;a.download='jobpilot-form-fill-private.json';a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
+   };
+   add('small','Optional JobPilot Form Assist extension fills only reviewed contact fields on this exact Greenhouse posting. Keep the downloaded file private.',portalResult);
+  }
   add('p','This draft stays local. Nothing was submitted.',portalResult);
  }catch(error){if(seq===portalSeq)portalResult.textContent=error.message;}
 });

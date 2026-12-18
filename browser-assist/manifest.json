@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "JobPilot Form Assist",
+  "version": "1.0.0",
+  "description": "Fill approved contact fields on the exact Greenhouse posting. Never submits.",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  }
+}
