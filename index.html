@@ -11,7 +11,11 @@ small{display:block;color:#40546a} li{margin:.35rem 0}
 </style>
 <main>
 <h1>JobPilot</h1><small>Applications · Offline preview · Profile stays local</small>
-<section><form id="review">
+<nav aria-label="Workflow"><button id="applications-tab" type="button">Applications</button> <button id="outreach-tab" type="button">Outreach</button></nav>
+<section id="outreach-panel" hidden aria-live="polite"></section>
+<section id="applications-panel"><form id="review">
+<label for="title">Job title (optional for application review)</label><input id="title" maxlength="160">
+<label for="company">Company (optional for application review)</label><input id="company" maxlength="160">
 <label for="url">Job URL (optional)</label><input id="url" type="url" placeholder="https://example.com/jobs/123">
 <label for="profile">Candidate profile JSON (optional; uses sample if not selected)</label><input id="profile" type="file" accept=".json,application/json">
 <label for="jd">Job description</label>
@@ -21,14 +25,22 @@ small{display:block;color:#40546a} li{margin:.35rem 0}
 </main>
 <script>
 const form=document.getElementById('review'), result=document.getElementById('result');
+const outreach=document.getElementById('outreach-panel'), applications=document.getElementById('applications-panel');
+function switchPage(showOutreach){
+  outreach.hidden=!showOutreach;applications.hidden=showOutreach;
+  result.hidden=showOutreach||!result.hasChildNodes();
+}
+document.getElementById('applications-tab').onclick=()=>switchPage(false);
+document.getElementById('outreach-tab').onclick=()=>switchPage(true);
+outreach.textContent='Review a job with a title and company to prepare a draft. Nothing will be sent.';
 const add=(tag,value,parent=result)=>{const item=document.createElement(tag);item.textContent=value;parent.append(item);return item;};
 form.addEventListener('submit', async event=>{
  event.preventDefault();
- result.hidden=false;result.replaceChildren();add('p','Reviewing…');
+ result.hidden=false;result.replaceChildren();outreach.textContent='Waiting for the current review.';add('p','Reviewing…');
  try{
   const file=document.getElementById('profile').files[0];
   if(file&&file.size>60000)throw new Error('Profile JSON is too large.');
-  const body={jd:document.getElementById('jd').value,source_url:document.getElementById('url').value};
+  const body={jd:document.getElementById('jd').value,source_url:document.getElementById('url').value,title:document.getElementById('title').value,company:document.getElementById('company').value};
   if(file)body.profile=JSON.parse(await file.text());
   const response=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify(body)});
@@ -36,6 +48,8 @@ form.addEventListener('submit', async event=>{
   if(!response.ok)throw new Error(data.error||'Review failed.');
   result.replaceChildren();add('h2','Application draft');add('p',data.note);
   add('h3','Requirement coverage');
+  const counts=data.required_coverage;
+  add('p',counts.checked?counts.supported+' of '+counts.checked+' explicit required skills supported.':'No explicit requirements checked.');
   if(!data.coverage.length)add('p','No sample skills found. Mark requirements with Required: to check them explicitly.');
   const requirements=add('ul','');
   for(const req of data.coverage)add('li',req.skill+': '+(req.evidence_ids.length?'supported':req.required?'missing required evidence':'no evidence'),requirements);
@@ -43,16 +57,23 @@ form.addEventListener('submit', async event=>{
   const facts=add('ul','');
   for(const point of data.resume_points)add('li',point.text,facts);
   if(!data.resume_points.length)add('p','No matching facts selected.');
-  if(data.resume_points.length){
-   const button=add('button','Download matched résumé bullets');
+  if(data.resume_draft){
+   const button=add('button','Download tailored résumé excerpt');
    button.addEventListener('click',()=>{
-    const body=data.resume_points.map(point=>'• '+point.text).join('\n');
+    const body=data.resume_draft;
     const url=URL.createObjectURL(new Blob([body],{type:'text/plain'}));
-    const link=document.createElement('a');link.href=url;link.download='matched-resume-bullets.txt';link.click();
+    const link=document.createElement('a');link.href=url;link.download='jobpilot-resume-excerpt.txt';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
    });
   }
+  outreach.replaceChildren();
+  add('h2','Outreach draft',outreach);
+  if(data.outreach){
+   add('p','Subject: '+data.outreach.subject,outreach);
+   const body=add('div',data.outreach.body,outreach);body.style.whiteSpace='pre-wrap';
+  }else add('p','Add the job title and company, and resolve any missing required skills before preparing outreach.',outreach);
+  add('p','Nothing sent.',outreach);
   add('p','Nothing submitted.');
- }catch(error){result.replaceChildren();add('p',error.message);}
+ }catch(error){outreach.textContent='Review failed. No draft created.';result.replaceChildren();add('p',error.message);}
 });
 </script></html>

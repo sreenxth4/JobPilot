@@ -15,6 +15,23 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result["missing_required"], ["2"])
         self.assertFalse(result["submitted"])
 
+    def test_outreach_and_resume_excerpt_use_exact_evidence(self):
+        out = review({"jd":"Required: FastAPI","title":"Backend Engineer","company":"Example Co"})
+        self.assertIn("Backend Engineer at Example Co",out["resume_draft"])
+        self.assertIn(out["resume_points"][0]["text"],out["outreach"]["body"])
+        self.assertFalse(out["outreach"]["sent"])
+        self.assertEqual(out["required_coverage"],{"checked":1,"supported":1})
+
+    def test_outreach_blocked_with_missing_evidence(self):
+        out = review({"jd":"Required: FastAPI, Kubernetes","title":"Backend Engineer","company":"Example Co"})
+        self.assertIsNone(out["outreach"])
+        self.assertNotIn("Kubernetes",out["resume_draft"])
+        self.assertEqual(out["required_coverage"],{"checked":2,"supported":1})
+
+    def test_invalid_company_rejected(self):
+        with self.assertRaises(ValueError):
+            review({"jd":"FastAPI","company":"line one\nline two"})
+
     def test_custom_profile_replaces_sample(self):
         own = {"facts":[{"id":"mine","skills":["Python"],"text":"Custom evidence."}]}
         result = review({"jd":"Required: Python, FastAPI","profile":own})

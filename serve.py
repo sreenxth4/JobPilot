@@ -5,6 +5,7 @@ import json
 import re
 import sys
 from jobpilot import draft
+from drafts import make_artifacts
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 64 * 1024
@@ -56,7 +57,7 @@ def review(data):
     result["note"] = ("Only lines marked Required: are evaluated as hard requirements. "
                       "Other detected skills are suggestions, not a full eligibility check. " +
                       ("Your selected profile was used without saving it." if personal else "This demo uses a synthetic profile."))
-    return result
+    return make_artifacts(result, data)
 
 class Handler(BaseHTTPRequestHandler):
     def send_body(self, status, mime, body):
