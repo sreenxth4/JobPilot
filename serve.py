@@ -2,12 +2,14 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
+import base64
 import re
 import sys
 from jobpilot import draft
 from drafts import make_artifacts
 from discovery import discover, get_description
 from resume import KINDS, render_resume, validate_details
+from resume_docx import render_docx
 from application import draft_application
 from tracker import track, list_posts
 from integrations.crm import run_crm
@@ -77,6 +79,8 @@ def review(data):
     elif data.get("eligibility_reviewed") is not True or not result["required_coverage"]["checked"]:
         result["outreach"] = None
     result["full_resume"] = render_resume(profile, [f["evidence_id"] for f in result["resume_points"]]) if personal else ""
+    if data.get("export_docx") is True and result["full_resume"]:
+        result["resume_docx"] = base64.b64encode(render_docx(result["full_resume"])).decode("ascii")
     if data.get("integration_preview") is True:
         crm = run_crm({"title":data.get("title"),"company":data.get("company"),"review":result})
         result["integration"] = {"crm":crm,"outreach":prepare_outreach(crm,result["outreach"],data.get("employer_domain") or None,data.get("lookup_recruiters") is True)}

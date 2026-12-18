@@ -27,3 +27,5 @@ With `PROSPEO_API_KEY` set privately in the local server environment, a reviewed
 ### Application tracker
 
 Save a live posting or run a local form dry run. JobPilot stores the posting ID, title, link and status in an ignored local SQLite database under `private/`; it does not store applicant answers, contact information, or résumés. Repeat saves update one requisition, and a recorded manual submission cannot be overwritten by later dry runs. Record a manual submission in Tracker only after you actually submit on the employer site. JobPilot does not send the application.
+
+A full profile can also export a single-column Word résumé (`.docx`) alongside plain text. Export is local, uses the same source-grounded text, and does not upload it to an employer.

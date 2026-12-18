@@ -154,7 +154,7 @@ form.addEventListener('submit', async event=>{
  try{
   const file=document.getElementById('profile').files[0];
   if(file&&file.size>60000)throw new Error('Profile JSON is too large.');
-  const body={jd:document.getElementById('jd').value,source_url:document.getElementById('url').value,title:document.getElementById('title').value,company:document.getElementById('company').value,eligibility_reviewed:document.getElementById('eligibility').checked,integration_preview:document.getElementById('integrate').checked,employer_domain:document.getElementById('employer-domain').value,lookup_recruiters:document.getElementById('recruiter-lookup').checked};
+  const body={jd:document.getElementById('jd').value,source_url:document.getElementById('url').value,title:document.getElementById('title').value,company:document.getElementById('company').value,eligibility_reviewed:document.getElementById('eligibility').checked,integration_preview:document.getElementById('integrate').checked,employer_domain:document.getElementById('employer-domain').value,lookup_recruiters:document.getElementById('recruiter-lookup').checked,export_docx:true};
   document.getElementById('recruiter-lookup').checked=false;
   if(file)body.profile=JSON.parse(await file.text());
   const response=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -194,12 +194,21 @@ form.addEventListener('submit', async event=>{
   if(data.full_resume){
    add('h3','Full tailored résumé');
    const preview=add('pre',data.full_resume);preview.style.whiteSpace='pre-wrap';
-   const download=add('button','Download full résumé');
+   const download=add('button','Download full résumé (TXT)');
    download.addEventListener('click',()=>{
     const url=URL.createObjectURL(new Blob([data.full_resume],{type:'text/plain'}));
     const link=document.createElement('a');link.href=url;link.download='jobpilot-resume.txt';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
    });
+   if(data.resume_docx){
+    const word=add('button','Download Word résumé');
+    word.addEventListener('click',()=>{
+     const bytes=Uint8Array.from(atob(data.resume_docx),char=>char.charCodeAt(0));
+     const url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}));
+     const link=document.createElement('a');link.href=url;link.download='jobpilot-resume.docx';link.click();
+     setTimeout(()=>URL.revokeObjectURL(url),1000);
+    });
+   }
   }
   outreach.replaceChildren();
   add('h2','Outreach draft',outreach);
