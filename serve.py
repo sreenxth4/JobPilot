@@ -9,6 +9,8 @@ from drafts import make_artifacts
 from discovery import discover, get_description
 from resume import KINDS, render_resume, validate_details
 from application import draft_application
+from integrations.crm import run_crm
+from integrations.outreach import prepare_outreach
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 64 * 1024
@@ -74,6 +76,9 @@ def review(data):
     elif data.get("eligibility_reviewed") is not True or not result["required_coverage"]["checked"]:
         result["outreach"] = None
     result["full_resume"] = render_resume(profile, [f["evidence_id"] for f in result["resume_points"]]) if personal else ""
+    if data.get("integration_preview") is True:
+        crm = run_crm({"title":data.get("title"),"company":data.get("company"),"review":result})
+        result["integration"] = {"crm":crm,"outreach":prepare_outreach(crm,result["outreach"],data.get("employer_domain") or None,data.get("lookup_recruiters") is True)}
     return result
 
 class Handler(BaseHTTPRequestHandler):
@@ -92,6 +97,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
+        host = self.headers.get("Host", "")
+        origin = self.headers.get("Origin")
+        allowed = {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}
+        if host not in allowed or (origin and origin != f"http://{host}"):
+            self.send_body(403, "application/json", b'{"error":"Local requests only."}')
+            return
+        if self.headers.get_content_type() != "application/json":
+            self.send_body(415, "application/json", b'{"error":"Expected application/json."}')
+            return
         if self.path not in {"/api/review", "/api/discover", "/api/job-description", "/api/application-draft"}:
             self.send_error(404)
             return

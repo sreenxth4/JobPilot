@@ -17,3 +17,9 @@ Profiles may optionally contain a `resume` record with `name`, `contact`, `summa
 Selecting a live posting also enables an optional local application-form draft. JobPilot reads the employer's published questions, prefills only explicitly supplied basic contact fields, and leaves custom answers, file upload, legal consent, and demographics for review. It does not post candidate data to Greenhouse or submit applications.
 
 The submission dry run lists missing fields or attachments, unchecked eligibility, and consent that still needs review. Even a clear dry run never sends an application; its success state means ready for manual submission only.
+
+## Original-project integration
+
+Install `python -m pip install -r requirements-integrations.txt` to enable the optional integration preview. In Applications, expand **AI CRM + OutreachFlow integration preview**. The posted job and résumé evidence pass through a job-specific adaptation of [AI-CRM](https://github.com/sreenxth4/AI-CRM)'s LangGraph StateGraph pattern. `integrations/crm_groq.py` carries forward its original client wrapper; preview does not invoke Groq or send profile data to an LLM. The [OutreachFlow](https://github.com/sreenxth4/OutreachFlow) Prospeo company-search request and Brevo email shape are adapted for a recruiter workflow. Preview prepares payloads only: no paid lookup, recipient enrichment, application submission, or email sending. The original healthcare database, tracked environment file, and sales email template were not imported.
+
+With `PROSPEO_API_KEY` set privately in the local server environment, a reviewed application can optionally search one employer for recruiting contacts. The explicit lookup option may consume provider credits. By default no API is called. Results are not written to disk, and the Brevo preview has no send route.

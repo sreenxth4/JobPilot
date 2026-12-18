@@ -3,7 +3,7 @@
 <title>JobPilot · Applications</title>
 <style>
 body{margin:0;background:#f0f4f8;color:#12263a;font:16px system-ui}
-main{max-width:790px;margin:3rem auto;padding:0 1rem} h1{margin-bottom:.3rem}
+main{max-width:900px;margin:2.4rem auto;padding:0 1rem} h1{margin-bottom:.3rem;font-size:2.7rem;letter-spacing:-.05em} nav{display:flex;gap:.7rem;margin:1.3rem 0} hr{border:0;border-top:1px solid #d9e5ec;margin:1.3rem 0} button{cursor:pointer} button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #38a994;outline-offset:3px} section{box-shadow:0 3px 15px #2e506014}
 section{background:#fff;padding:1.25rem;border-radius:12px;margin:1rem 0}
 label,input,textarea{display:block} input,textarea{width:100%;box-sizing:border-box;padding:.7rem;margin:.4rem 0 1rem;border:1px solid #8796a8;border-radius:6px;font:inherit}
 button{background:#185d52;color:white;border:0;border-radius:6px;padding:.7rem 1rem;font:inherit}
@@ -32,6 +32,7 @@ small{display:block;color:#40546a} li{margin:.35rem 0}
 <label for="jd">Job description</label>
 <textarea id="jd" required rows="7" placeholder="Paste a job description, or list requirements as:&#10;Required: Python, FastAPI&#10;Optional: React"></textarea>
 <label><input id="eligibility" type="checkbox" style="width:auto;display:inline"> I checked the full job requirements, including experience and graduation year, for this posting.</label>
+<details><summary>AI CRM + OutreachFlow integration preview</summary><label for="employer-domain">Official employer domain (optional)</label><input id="employer-domain" placeholder="example.com"><label><input id="integrate" type="checkbox" style="width:auto;display:inline"> Run AI CRM workflow and prepare OutreachFlow preview</label><label><input id="recruiter-lookup" type="checkbox" style="width:auto;display:inline"> Also search Prospeo now (may use credits; no email is sent)</label></details>
 <button>Review draft</button></form></section>
 <section id="result" hidden aria-live="polite"></section>
 </main>
@@ -112,13 +113,24 @@ form.addEventListener('submit', async event=>{
  try{
   const file=document.getElementById('profile').files[0];
   if(file&&file.size>60000)throw new Error('Profile JSON is too large.');
-  const body={jd:document.getElementById('jd').value,source_url:document.getElementById('url').value,title:document.getElementById('title').value,company:document.getElementById('company').value,eligibility_reviewed:document.getElementById('eligibility').checked};
+  const body={jd:document.getElementById('jd').value,source_url:document.getElementById('url').value,title:document.getElementById('title').value,company:document.getElementById('company').value,eligibility_reviewed:document.getElementById('eligibility').checked,integration_preview:document.getElementById('integrate').checked,employer_domain:document.getElementById('employer-domain').value,lookup_recruiters:document.getElementById('recruiter-lookup').checked};
+  document.getElementById('recruiter-lookup').checked=false;
   if(file)body.profile=JSON.parse(await file.text());
   const response=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify(body)});
   const data=await response.json();if(seq!==reviewSeq)return;
   if(!response.ok)throw new Error(data.error||'Review failed.');
   result.replaceChildren();add('h2','Application draft');add('p',data.note);
+  if(data.integration){
+   const integration=data.integration;
+   add('h3','AI CRM structured review');
+   add('p',integration.crm.status==='needs_review'?integration.crm.warnings.join(' '):'Structured draft ready for review.');
+   if(integration.outreach.provider_calls){
+    add('p','Prospeo recruiter lookup completed. No email was sent.');
+    for(const person of integration.outreach.recruiter_candidates)add('p',person.name+' · '+person.title);
+    if(!integration.outreach.recruiter_candidates.length)add('p','No recruiting contacts matched in the first result page.');
+   }else if(integration.outreach.prospeo_request)add('p','Company lookup request prepared. No provider was called.');
+  }
   add('h3','Requirement coverage');
   const counts=data.required_coverage;
   add('p',counts.checked?counts.supported+' of '+counts.checked+' explicit required skills supported.':'No explicit requirements checked.');
@@ -150,7 +162,7 @@ form.addEventListener('submit', async event=>{
   }
   outreach.replaceChildren();
   add('h2','Outreach draft',outreach);
-  if(data.outreach){
+  if(data.outreach && (!data.integration || data.integration.outreach.brevo_preview)){
    add('p','Subject: '+data.outreach.subject,outreach);
    const body=add('div',data.outreach.body,outreach);body.style.whiteSpace='pre-wrap';
   }else add('p','Use a real profile, mark required skills, and confirm you checked the full posting before preparing outreach.',outreach);
