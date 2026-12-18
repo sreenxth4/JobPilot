@@ -7,7 +7,7 @@ import os
 import sqlite3
 from urllib.parse import urlsplit
 
-DEFAULT_DB = Path(__file__).resolve().parent / "private" / "tracker.sqlite3"
+DEFAULT_DB = Path(os.environ["JOBPILOT_TRACKER_DB"]).expanduser() if os.getenv("JOBPILOT_TRACKER_DB") else Path(__file__).resolve().parent / "private" / "tracker.sqlite3"
 STATES = {"saved","needs_review","draft_ready","submitted_manually"}
 
 def clean_posting(data):
