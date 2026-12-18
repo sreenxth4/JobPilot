@@ -1,0 +1,32 @@
+import json
+import threading
+import unittest
+from urllib.request import urlopen, Request
+from serve import Handler, ThreadingHTTPServer, review
+
+class ReviewTests(unittest.TestCase):
+    def test_plain_text_does_not_assume_eligibility(self):
+        result = review({"jd":"Use FastAPI and React."})
+        self.assertEqual(result["state"],"needs_review")
+        self.assertEqual({r["skill"] for r in result["coverage"]},{"FastAPI","React"})
+
+    def test_explicit_missing_requirement(self):
+        result = review({"jd":"Required: FastAPI, Kubernetes"})
+        self.assertEqual(result["missing_required"], ["2"])
+        self.assertFalse(result["submitted"])
+
+    def test_browser_entry_point_and_review_route(self):
+        with ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True)
+            worker.start()
+            try:
+                base=f"http://127.0.0.1:{server.server_port}"
+                with urlopen(base,timeout=3) as response:
+                    self.assertIn(b"Review draft", response.read())
+                request=Request(base+"/api/review", data=b'{"jd":"Required: FastAPI"}',
+                    headers={"Content-Type":"application/json"})
+                with urlopen(request,timeout=3) as response:
+                    self.assertEqual(json.load(response)["resume_points"][0]["evidence_id"],"project-1")
+            finally:
+                server.shutdown()
+                worker.join()

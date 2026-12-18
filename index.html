@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobPilot · Applications</title>
+<style>
+body{margin:0;background:#f0f4f8;color:#12263a;font:16px system-ui}
+main{max-width:790px;margin:3rem auto;padding:0 1rem} h1{margin-bottom:.3rem}
+section{background:#fff;padding:1.25rem;border-radius:12px;margin:1rem 0}
+label,input,textarea{display:block} input,textarea{width:100%;box-sizing:border-box;padding:.7rem;margin:.4rem 0 1rem;border:1px solid #8796a8;border-radius:6px;font:inherit}
+button{background:#185d52;color:white;border:0;border-radius:6px;padding:.7rem 1rem;font:inherit}
+small{display:block;color:#40546a} li{margin:.35rem 0}
+</style>
+<main>
+<h1>JobPilot</h1><small>Applications · Offline preview · Synthetic profile</small>
+<section><form id="review">
+<label for="url">Job URL (optional)</label><input id="url" type="url" placeholder="https://example.com/jobs/123">
+<label for="jd">Job description</label>
+<textarea id="jd" required rows="7" placeholder="Paste a job description, or list requirements as:&#10;Required: Python, FastAPI&#10;Optional: React"></textarea>
+<button>Review draft</button></form></section>
+<section id="result" hidden aria-live="polite"></section>
+</main>
+<script>
+const form=document.getElementById('review'), result=document.getElementById('result');
+const add=(tag,value,parent=result)=>{const item=document.createElement(tag);item.textContent=value;parent.append(item);return item;};
+form.addEventListener('submit', async event=>{
+ event.preventDefault();
+ result.hidden=false;result.replaceChildren();add('p','Reviewing…');
+ try{
+  const response=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({jd:document.getElementById('jd').value,source_url:document.getElementById('url').value})});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Review failed.');
+  result.replaceChildren();add('h2','Application draft');add('p',data.note);
+  add('h3','Requirement coverage');
+  if(!data.coverage.length)add('p','No sample skills found. Mark requirements with Required: to check them explicitly.');
+  const requirements=add('ul','');
+  for(const req of data.coverage)add('li',req.skill+': '+(req.evidence_ids.length?'supported':req.required?'missing required evidence':'no evidence'),requirements);
+  add('h3','Résumé evidence');
+  const facts=add('ul','');
+  for(const point of data.resume_points)add('li',point.text,facts);
+  if(!data.resume_points.length)add('p','No matching facts selected.');
+  add('p','Nothing submitted.');
+ }catch(error){result.replaceChildren();add('p',error.message);}
+});
+</script></html>

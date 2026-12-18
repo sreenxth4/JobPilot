@@ -1,0 +1,76 @@
+"""Local-only application review server. No external network calls."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import json
+import re
+import sys
+from jobpilot import draft
+
+ROOT = Path(__file__).resolve().parent
+MAX_BYTES = 64 * 1024
+
+def review(data):
+    if not isinstance(data, dict):
+        raise ValueError("Expected a JSON object.")
+    jd = data.get("jd")
+    url = data.get("source_url", "")
+    if not isinstance(jd, str) or not jd.strip() or not isinstance(url, str):
+        raise ValueError("Paste a job description or a list of requirements.")
+    if url and not url.startswith(("https://", "http://")):
+        raise ValueError("Job URL must begin with https:// or http://.")
+    profile = json.loads((ROOT / "examples/profile.json").read_text(encoding="utf-8"))
+    skills = sorted({s for fact in profile["facts"] for s in fact["skills"]}, key=str.casefold)
+    requirements = []
+    for line in jd.splitlines():
+        line = line.strip().lstrip("*•- ").strip()
+        marker, sep, value = line.partition(":")
+        if sep and marker.lower() in {"required", "optional"} and value.strip():
+            for skill in (s.strip() for s in value.split(",")):
+                if skill:
+                    requirements.append({"id": str(len(requirements)+1), "skill": skill,
+                                         "required": marker.lower()=="required"})
+    if not requirements:
+        for skill in skills:
+            if re.search(r"(?<!\w)" + re.escape(skill) + r"(?!\w)", jd, re.I):
+                requirements.append({"id": str(len(requirements)+1), "skill": skill, "required": False})
+    result = draft({"id":"manual-review","source_url":url,"requirements":requirements}, profile)
+    result["state"] = "needs_review"
+    result["note"] = ("Only lines marked Required: are evaluated as hard requirements. "
+                      "Other detected skills are suggestions, not a full eligibility check. "
+                      "This demo uses a synthetic profile.")
+    return result
+
+class Handler(BaseHTTPRequestHandler):
+    def send_body(self, status, mime, body):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/":
+            self.send_body(200, "text/html; charset=utf-8", (ROOT / "index.html").read_bytes())
+        else:
+            self.send_error(404)
+
+    def do_POST(self):
+        if self.path != "/api/review":
+            self.send_error(404)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= MAX_BYTES:
+                self.send_body(413, "application/json", b'{"error":"Request too large or empty."}')
+                return
+            data = json.loads(self.rfile.read(length))
+            self.send_body(200, "application/json", json.dumps(review(data)).encode())
+        except (ValueError, UnicodeError) as error:
+            self.send_body(400, "application/json", json.dumps({"error": str(error)}).encode())
+
+if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+        print(f"JobPilot: http://127.0.0.1:{port}", flush=True)
+        server.serve_forever()
