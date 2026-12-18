@@ -1,0 +1,34 @@
+{
+  "facts": [
+    {
+      "id": "fictional-1",
+      "skills": [
+        "Python",
+        "FastAPI"
+      ],
+      "text": "Built an internal task API with bounded pagination.",
+      "kind": "projects",
+      "group": "Demo Task API"
+    },
+    {
+      "id": "fictional-2",
+      "skills": [
+        "SQL"
+      ],
+      "text": "Wrote SQL reports for the sample operations team.",
+      "kind": "experience",
+      "group": "Example Internship"
+    }
+  ],
+  "resume": {
+    "name": "Sample Candidate",
+    "contact": [
+      "candidate@example.com"
+    ],
+    "summary": "Example backend developer profile for local testing.",
+    "education": [
+      "Example University | B.S. Computer Science"
+    ],
+    "certifications": []
+  }
+}

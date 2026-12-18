@@ -7,19 +7,26 @@ import sys
 from jobpilot import draft
 from drafts import make_artifacts
 from discovery import discover, get_description
+from resume import KINDS, render_resume, validate_details
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 64 * 1024
 
 def validate_profile(value):
-    if not isinstance(value, dict) or set(value) != {"facts"}:
-        raise ValueError("Profile JSON must contain a facts list only.")
+    if not isinstance(value, dict) or "facts" not in value or set(value) - {"facts", "resume"}:
+        raise ValueError("Profile JSON must contain facts and may optionally contain résumé details.")
+    if "resume" in value:
+        validate_details(value["resume"])
     facts = value["facts"]
     if not isinstance(facts, list) or not 1 <= len(facts) <= 300:
         raise ValueError("Profile must contain between 1 and 300 facts.")
     for fact in facts:
-        if not isinstance(fact, dict) or set(fact) != {"id", "skills", "text"}:
-            raise ValueError("Each fact must contain id, skills, and text.")
+        if not isinstance(fact, dict) or not {"id", "skills", "text"} <= set(fact) or set(fact) - {"id", "skills", "text", "kind", "group"}:
+            raise ValueError("Each fact must contain id, skills and text; kind and group are optional.")
+        if "kind" in fact and fact["kind"] not in KINDS:
+            raise ValueError("Unrecognized résumé section.")
+        if "group" in fact and not isinstance(fact["group"], str):
+            raise ValueError("Résumé group must be text.")
         if any(not isinstance(fact[k], str) or not fact[k].strip() for k in ("id", "text")):
             raise ValueError("Fact ID and text must be nonempty strings.")
         if not isinstance(fact["skills"], list) or any(
@@ -65,6 +72,7 @@ def review(data):
         result["outreach"] = None
     elif data.get("eligibility_reviewed") is not True or not result["required_coverage"]["checked"]:
         result["outreach"] = None
+    result["full_resume"] = render_resume(profile, [f["evidence_id"] for f in result["resume_points"]]) if personal else ""
     return result
 
 class Handler(BaseHTTPRequestHandler):

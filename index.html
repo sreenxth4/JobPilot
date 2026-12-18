@@ -104,6 +104,16 @@ form.addEventListener('submit', async event=>{
     setTimeout(()=>URL.revokeObjectURL(url),1000);
    });
   }
+  if(data.full_resume){
+   add('h3','Full tailored résumé');
+   const preview=add('pre',data.full_resume);preview.style.whiteSpace='pre-wrap';
+   const download=add('button','Download full résumé');
+   download.addEventListener('click',()=>{
+    const url=URL.createObjectURL(new Blob([data.full_resume],{type:'text/plain'}));
+    const link=document.createElement('a');link.href=url;link.download='jobpilot-resume.txt';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+   });
+  }
   outreach.replaceChildren();
   add('h2','Outreach draft',outreach);
   if(data.outreach){
