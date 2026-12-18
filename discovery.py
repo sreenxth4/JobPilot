@@ -52,17 +52,20 @@ def postings(payload, board, locations=PREFERRED):
             parser.feed(unescape(description[:100000]))
         updated = item.get("updated_at")
         updated = updated if isinstance(updated,str) else ""
-        record = {"id": f"greenhouse:{board}:{ident}", "title":title,"location":city,"url":url,
+        record = {"id": f"greenhouse:{board}:{ident}", "title":title,"location":city,"url":url,"source_id":ident,
                   "updated_at":updated,"description":"\n".join(filter(None,parser.parts))[:12000],
                   "eligibility":"unverified","early_career_title":bool(EARLY.search(title))}
         if ident not in by_id or updated > by_id[ident]["updated_at"]:
             by_id[ident] = record
     return sorted(by_id.values(), key=lambda x:(x["early_career_title"],x["updated_at"],x["id"]), reverse=True)
 
-def discover(board, locations=PREFERRED):
+def load_feed(board, job_id=None):
     if not isinstance(board,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}",board):
         raise ValueError("Enter the Greenhouse board name, not a URL.")
-    req = Request(f"https://{HOST}/v1/boards/{board}/jobs?content=true",headers={"Accept":"application/json"})
+    if job_id is not None and (not isinstance(job_id,int) or job_id < 1):
+        raise ValueError("Invalid job ID.")
+    suffix = "" if job_id is None else f"/{job_id}"
+    req = Request(f"https://{HOST}/v1/boards/{board}/jobs{suffix}",headers={"Accept":"application/json"})
     try:
         with build_opener(NoRedirect).open(req, timeout=8) as response:
             raw = response.read(MAX_FEED+1)
@@ -70,7 +73,22 @@ def discover(board, locations=PREFERRED):
                 raise ValueError("The employer feed is too large to process.")
     except (HTTPError, URLError, TimeoutError) as exc:
         raise ValueError("The employer feed could not be reached. Check its board name or try again.") from exc
-    return postings(json.loads(raw), board, locations)
+    return json.loads(raw)
+
+def discover(board, locations=PREFERRED):
+    return postings(load_feed(board), board, locations)
+
+def get_description(board, job_id):
+    data = load_feed(board, job_id)
+    if not isinstance(data, dict) or data.get("id") != job_id:
+        raise ValueError("This posting could not be verified.")
+    description = data.get("content")
+    if not isinstance(description, str):
+        raise ValueError("This posting does not include a readable description.")
+    from html import unescape
+    parser = PlainText()
+    parser.feed(unescape(description[:100000]))
+    return "\n".join(filter(None,parser.parts))[:12000]
 
 if __name__ == "__main__":
     import argparse

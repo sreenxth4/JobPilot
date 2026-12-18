@@ -39,26 +39,35 @@ document.getElementById('applications-tab').onclick=()=>switchPage(false);
 document.getElementById('outreach-tab').onclick=()=>switchPage(true);
 outreach.textContent='Review a job with a title and company to prepare a draft. Nothing will be sent.';
 const add=(tag,value,parent=result)=>{const item=document.createElement(tag);item.textContent=value;parent.append(item);return item;};
-let reviewSeq=0, discoverySeq=0;
+let reviewSeq=0, discoverySeq=0, selectionSeq=0;
 const jobResults=document.getElementById('job-results');
 for(const id of ['title','company','url','jd','profile']){
- document.getElementById(id).addEventListener('input',()=>{reviewSeq++;document.getElementById('eligibility').checked=false;result.replaceChildren();result.hidden=true;outreach.textContent='Review again after changing the posting or profile.';});
+ document.getElementById(id).addEventListener('input',()=>{reviewSeq++;selectionSeq++;document.getElementById('eligibility').checked=false;result.replaceChildren();result.hidden=true;outreach.textContent='Review again after changing the posting or profile.';});
 }
 document.getElementById('discover').addEventListener('submit',async event=>{
- event.preventDefault();const seq=++discoverySeq;jobResults.textContent='Looking up live openings…';
+ event.preventDefault();const seq=++discoverySeq;const board=document.getElementById('board').value;jobResults.textContent='Looking up live openings…';
  try{
   const res=await fetch('/api/discover',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({board:document.getElementById('board').value})});
+    body:JSON.stringify({board})});
   const data=await res.json();if(seq!==discoverySeq)return;if(!res.ok)throw new Error(data.error);
   jobResults.replaceChildren();add('p',data.jobs.length+' matches for India, Hyderabad, or Bengaluru. Eligibility not verified.',jobResults);
   for(const job of data.jobs){
    const row=add('p','',jobResults),link=add('a',job.title+' · '+job.location,row);
    link.href=job.url;link.target='_blank';link.rel='noopener noreferrer';
    const button=add('button','Review',row);button.type='button';
-   button.onclick=()=>{
-    document.getElementById('title').value=job.title;document.getElementById('company').value=document.getElementById('board').value;
-    document.getElementById('url').value=job.url;document.getElementById('jd').value=job.description;
-    document.getElementById('jd').dispatchEvent(new Event('input'));document.getElementById('jd').focus();
+   button.onclick=async ()=>{
+    const jd=document.getElementById('jd');jd.dispatchEvent(new Event('input'));
+    const selection=++selectionSeq;const notice=add('small',' Loading description…',row);
+    try{
+     const response=await fetch('/api/job-description',{method:'POST',headers:{'Content-Type':'application/json'},
+       body:JSON.stringify({board,id:job.source_id})});
+     const detail=await response.json();
+     if(selection!==selectionSeq)return;
+     if(!response.ok)throw new Error(detail.error);
+     document.getElementById('title').value=job.title;document.getElementById('company').value=board;
+     document.getElementById('url').value=job.url;jd.value=detail.description;jd.focus();
+    }catch(error){if(selection===selectionSeq)add('small',error.message,row);}
+    finally{notice.remove();}
    };
   }
  }catch(error){if(seq===discoverySeq)jobResults.textContent=error.message;}
