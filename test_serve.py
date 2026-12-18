@@ -57,7 +57,10 @@ class ReviewTests(unittest.TestCase):
             try:
                 base=f"http://127.0.0.1:{server.server_port}"
                 with urlopen(base,timeout=3) as response:
-                    self.assertIn(b"Review draft", response.read())
+                    html = response.read()
+                    self.assertIn(b"Review application", html)
+                    self.assertIn(b"Load sample posting", html)
+                    self.assertIn(b"Tracker", html)
                 request=Request(base+"/api/review", data=b'{"jd":"Required: FastAPI"}',
                     headers={"Content-Type":"application/json"})
                 with urlopen(request,timeout=3) as response:

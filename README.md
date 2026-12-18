@@ -31,3 +31,7 @@ Save a live posting or run a local form dry run. JobPilot stores the posting ID,
 A full profile can also export a single-column Word résumé (`.docx`) alongside plain text. Export is local, uses the same source-grounded text, and does not upload it to an employer.
 
 Optional AI wording suggestions use AI-CRM's original Groq client wrapper. They are disabled by default. If you set `GROQ_API_KEY` in your local server environment and explicitly opt in for a request, the service receives the posting and up to five matched source bullets (not profile contact fields). Results must refer to an existing source ID and cannot introduce numeric claims, but suggested wording still needs human review. Suggestions do not change the source profile, normal Word export, or application answers. Individually selected suggestions can be used in a separate reviewed Word export.
+
+The interface groups discovery, résumé review, and employer questions under Applications, with separate Outreach and Tracker pages. **Load sample posting** fills a fictional job and clears any selected personal file or paid-provider switches. No action is sent to a third party unless the user explicitly selects a configured provider lookup or wording suggestion.
+
+With Node available, run `node test_ui.cjs` for the UI smoke test in addition to the Python suite. It checks that the sample clears personal data and provider switches, the review stays in draft mode, and navigation switches among the three workspace views.

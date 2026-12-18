@@ -1,54 +1,101 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JobPilot · Applications</title>
-<style>
-body{margin:0;background:#f0f4f8;color:#12263a;font:16px system-ui}
-main{max-width:900px;margin:2.4rem auto;padding:0 1rem} h1{margin-bottom:.3rem;font-size:2.7rem;letter-spacing:-.05em} nav{display:flex;gap:.7rem;margin:1.3rem 0} hr{border:0;border-top:1px solid #d9e5ec;margin:1.3rem 0} button{cursor:pointer} button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #38a994;outline-offset:3px} section{box-shadow:0 3px 15px #2e506014}
-section{background:#fff;padding:1.25rem;border-radius:12px;margin:1rem 0}
-label,input,textarea{display:block} input,textarea{width:100%;box-sizing:border-box;padding:.7rem;margin:.4rem 0 1rem;border:1px solid #8796a8;border-radius:6px;font:inherit}
-button{background:#185d52;color:white;border:0;border-radius:6px;padding:.7rem 1rem;font:inherit}
-small{display:block;color:#40546a} li{margin:.35rem 0}
-</style>
-<main>
-<h1>JobPilot</h1><small>Applications · Offline preview · Profile stays local</small>
-<nav aria-label="Workflow"><button id="applications-tab" type="button">Applications</button> <button id="outreach-tab" type="button">Outreach</button> <button id="tracker-tab" type="button">Tracker</button></nav>
-<section id="outreach-panel" hidden aria-live="polite"></section>
-<section id="tracker-panel" hidden aria-live="polite"></section>
-<section id="applications-panel">
-<form id="discover"><label for="board">Discover live jobs from a Greenhouse employer board</label>
-<input id="board" placeholder="Employer board name, for example stripe or rubrik" pattern="[A-Za-z0-9_\-]+" required maxlength="64"><button>Find jobs</button></form>
-<div id="job-results" aria-live="polite"></div><hr>
-<details id="portal" hidden><summary>Prepare the selected employer's application form</summary>
-<p id="tracked-status" aria-live="polite"></p><button id="save-posting" type="button">Save to tracker</button><form id="portal-form">
-<label for="first">First name</label><input id="first" autocomplete="given-name">
-<label for="last">Last name</label><input id="last" autocomplete="family-name">
-<label for="email">Email</label><input id="email" type="email" autocomplete="email">
-<button>Load questions and prepare draft</button>
-</form><div id="portal-result" aria-live="polite"></div></details>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Find roles, tailor your résumé and keep track of applications on your own device.">
+<title>JobPilot · Applications</title><style>:root{color-scheme:light;--ink:#102b34;--muted:#4b6269;--paper:#f4f8f6;--line:#d9e5df;--brand:#006859;--dark:#0e3835;--white:#fff;--shadow:0 12px 38px #18322b0b;font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}[hidden]{display:none!important}
+a{color:#005b51;text-underline-offset:3px}button,input,textarea{font:inherit}
+:focus-visible{outline:3px solid #22a78a;outline-offset:3px}
+.shell{width:min(1160px,calc(100% - 48px));margin:auto}
+.topbar{background:#fff;border-bottom:1px solid var(--line)}
+.toprow{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:73px}
+.brand{display:flex;align-items:center;gap:.7rem;font-size:1.12rem;font-weight:800;letter-spacing:-.03em}
+.mark{width:34px;height:34px;border-radius:10px;background:#006859;color:#fff;display:grid;place-items:center}.mark svg{width:21px;height:21px}
+.badge{border-radius:999px;background:#e4f3ec;color:#174e40;font-size:.76rem;font-weight:700;display:inline-flex;align-items:center;gap:.4rem;padding:.35rem .7rem;white-space:nowrap}.badge:before{content:"";width:.56rem;height:.56rem;border-radius:50%;background:#20755d}
+.hero{margin-top:1.7rem;position:relative;overflow:hidden;border-radius:22px;background:linear-gradient(125deg,#112f38,#10473d);color:#fff;padding:clamp(1.3rem,4.4vw,3rem);box-shadow:var(--shadow)}
+.hero:after{content:"";position:absolute;right:-100px;top:-195px;width:460px;height:460px;border:1px solid #c7f4dc38;border-radius:50%;box-shadow:0 0 0 28px #c7f4dc14,0 0 0 57px #c7f4dc10,0 0 0 87px #c7f4dc0f;pointer-events:none}
+.hero-content{max-width:750px;position:relative;z-index:1}.eyebrow{text-transform:uppercase;font-size:.75rem;letter-spacing:.15em;font-weight:800;color:#b1e8d1;margin:0 0 .4rem}
+h1,h2,h3,p{margin-top:0}h1{font-size:clamp(2rem,5vw,3.35rem);line-height:1.05;letter-spacing:-.05em;margin-bottom:.7rem}.hero p:last-child{max-width:60ch;color:#ddf2e7;margin:0}
+.layout{display:grid;grid-template-columns:224px minmax(0,1fr);gap:1.25rem;margin-top:1.25rem;align-items:start}.sidebar{position:sticky;top:1rem}.sidebar nav{display:grid;gap:.35rem;background:#fff;border:1px solid var(--line);border-radius:15px;padding:.55rem}
+.sidebar nav button{width:100%;text-align:left;background:transparent;color:var(--muted);border:1px solid transparent;padding:.58rem .8rem}
+.sidebar nav button[aria-pressed=true]{background:#e4f3ec;color:#145342;border-color:#d6eae0}
+.side-note{font-size:.81rem;color:var(--muted);padding:1rem .75rem}.side-note strong{color:var(--ink);display:block}
+.card{background:#fff;border:1px solid var(--line);padding:clamp(.95rem,3vw,1.55rem);box-shadow:var(--shadow);border-radius:17px;margin-bottom:1rem;min-width:0}
+.card-title{display:flex;align-items:baseline;gap:.68rem;margin-bottom:.5rem}.step{color:#167157;font-size:.76rem;font-weight:800;letter-spacing:.07em}
+h2{font-size:1.37rem;letter-spacing:-.025em;margin:0 0 .35rem}h3{font-size:1.05rem;margin:1.15rem 0 .48rem}
+.help,.muted,small{color:var(--muted);font-size:.87rem}small{display:block}
+.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:.9rem}.field-grid>div{min-width:0}
+label{display:block;margin:0 0 .4rem;font-weight:680;font-size:.88rem}input:not([type=checkbox]),textarea{width:100%;display:block;border:1px solid #b4c9c1;border-radius:9px;padding:.63rem .72rem;background:#fbfdfb;color:var(--ink);margin:0 0 .9rem}
+textarea{resize:vertical;min-height:8.5rem}input[type=file]{padding:.4rem;font-size:.84rem}
+button{border:1px solid transparent;border-radius:9px;padding:.58rem .9rem;cursor:pointer;line-height:1.3;background:var(--brand);color:#fff;font-weight:700;font-size:.88rem;transition:background .15s ease}
+button:hover{filter:brightness(.94)}button:disabled{opacity:.62;cursor:wait}.secondary{background:#fff;color:#075e50;border-color:#b7d0c5}
+.row{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center}.finder{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem;align-items:start}.finder input{margin-bottom:0}
+.check{display:flex;gap:.58rem;align-items:flex-start;font-weight:550;line-height:1.35;margin:.6rem 0}.check input{margin-top:.14rem;flex:0 0 auto;accent-color:var(--brand)}
+details{border:1px solid var(--line);border-radius:11px;padding:.65rem .8rem;margin:.65rem 0;background:#f9fcfa}summary{font-size:.91rem;font-weight:750;cursor:pointer}details[open] summary{margin-bottom:.6rem}
+#job-results:not(:empty){margin-top:.85rem}#job-results p{margin-bottom:.5rem}#job-results p:has(a){display:flex;align-items:center;justify-content:space-between;gap:.6rem;border-top:1px solid var(--line);padding:.6rem 0;margin:0;flex-wrap:wrap}#job-results button{background:#e4f3ec;color:#145342}
+#result pre{background:#f5f9f6;border:1px solid var(--line);border-radius:11px;padding:.85rem;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+#result button{margin:.3rem .45rem .3rem 0}#outreach-panel div{white-space:pre-wrap;overflow-wrap:anywhere}#tracker-panel p:has(a){border-top:1px solid var(--line);padding:.65rem 0;margin:0}
+footer{display:flex;justify-content:space-between;color:var(--muted);padding:1.1rem 0 1.6rem;font-size:.82rem;border-top:1px solid var(--line);margin-top:.65rem;gap:1rem}
+@media(max-width:740px){.shell{width:min(100% - 24px,1160px)}.layout{grid-template-columns:1fr;gap:.7rem}.sidebar{position:static}.sidebar nav{display:flex;overflow:auto}.sidebar nav button{white-space:nowrap;text-align:center}.side-note{display:none}.hero{margin-top:.8rem}.toprow{min-height:60px}}
+@media(max-width:450px){.field-grid,.finder{grid-template-columns:1fr}.finder button{justify-self:start}.badge{font-size:.68rem}.hero{border-radius:17px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}</style></head><body>
+<header class="topbar"><div class="shell toprow"><div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 11l18-7-7 16-3-7-8-2zM11 13l6-5"/></svg></span>JobPilot</div><span class="badge">Local workspace</span></div></header>
+<main class="shell">
+<section class="hero"><div class="hero-content"><p class="eyebrow">Your job search, in one place</p><h1>Find, tailor, and track your applications</h1><p>Bring in a real posting, build a résumé draft from your experience, and see what still needs review before you apply.</p></div></section>
+<div class="layout"><aside class="sidebar"><nav aria-label="JobPilot workflow">
+<button id="applications-tab" type="button" aria-pressed="true" aria-controls="applications-panel">Applications</button>
+<button id="outreach-tab" type="button" aria-pressed="false" aria-controls="outreach-panel">Outreach</button>
+<button id="tracker-tab" type="button" aria-pressed="false" aria-controls="tracker-panel">Tracker</button>
+</nav><p class="side-note"><strong>Private by default</strong>Your profile and tracker stay on your device unless you opt in to an external service. Nothing is submitted automatically.</p></aside>
+<div class="workspace"><section class="card" id="outreach-panel" hidden aria-live="polite"></section>
+<section class="card" id="tracker-panel" hidden aria-live="polite"></section>
+<div id="applications-panel">
+<section class="card"><div class="card-title"><span class="step">01</span><h2>Find a role</h2></div><p class="help">Search an employer’s Greenhouse board for relevant postings in India. Or paste a job you already found below.</p>
+<form id="discover"><label for="board">Employer board name</label><div class="finder"><input id="board" placeholder="e.g. stripe or rubrik" required maxlength="64" pattern="[A-Za-z0-9_\-]+"><button>Find jobs</button></div></form>
+<div id="job-results" aria-live="polite"></div></section>
+<section class="card"><div class="card-title"><span class="step">02</span><h2>Prepare your application</h2></div>
+<p class="help">Use your private profile or try the synthetic sample. Exports never change the original profile.</p>
 <form id="review">
-<label for="title">Job title (optional for application review)</label><input id="title" maxlength="160">
-<label for="company">Company (optional for application review)</label><input id="company" maxlength="160">
+<div class="field-grid"><div><label for="title">Job title</label><input id="title" maxlength="160" placeholder="Backend Engineer"></div><div><label for="company">Company</label><input id="company" maxlength="160" placeholder="Employer name"></div></div>
 <label for="url">Job URL (optional)</label><input id="url" type="url" placeholder="https://example.com/jobs/123">
-<label for="profile">Candidate profile JSON (optional; uses sample if not selected)</label><input id="profile" type="file" accept=".json,application/json">
-<label for="jd">Job description</label>
-<textarea id="jd" required rows="7" placeholder="Paste a job description, or list requirements as:&#10;Required: Python, FastAPI&#10;Optional: React"></textarea>
-<label><input id="eligibility" type="checkbox" style="width:auto;display:inline"> I checked the full job requirements, including experience and graduation year, for this posting.</label>
-<details><summary>AI CRM + OutreachFlow integration preview</summary><label for="employer-domain">Official employer domain (optional)</label><input id="employer-domain" placeholder="example.com"><label><input id="integrate" type="checkbox" style="width:auto;display:inline"> Run AI CRM workflow and prepare OutreachFlow preview</label><label><input id="recruiter-lookup" type="checkbox" style="width:auto;display:inline"> Also search Prospeo now (may use credits; no email is sent)</label></details>
-<details><summary>Optional AI wording suggestions</summary><label><input id="ai-tailor" type="checkbox" style="width:auto;display:inline"> Send the job description and up to five matched résumé bullets to Groq for suggestions. Name and contact fields are not included. Nothing is changed automatically.</label></details>
-<button>Review draft</button></form></section>
-<section id="result" hidden aria-live="polite"></section>
-</main>
+<label for="jd">Job description</label><textarea id="jd" required rows="6" placeholder="Paste the full description. To check a specific skill, add a line like Required: Python, FastAPI."></textarea>
+<label for="profile">Private candidate profile (JSON)</label><input id="profile" type="file" accept=".json,application/json"><small>No file selected? JobPilot uses clearly marked sample data.</small>
+<label class="check"><input id="eligibility" type="checkbox"><span>I reviewed the full posting, including graduation year, experience, and work eligibility.</span></label>
+<details><summary>AI CRM + OutreachFlow</summary><label for="employer-domain">Official employer domain (optional)</label><input id="employer-domain" placeholder="example.com">
+<label class="check"><input id="integrate" type="checkbox"><span>Run the AI CRM review and prepare the OutreachFlow draft.</span></label>
+<label class="check"><input id="recruiter-lookup" type="checkbox"><span>Search Prospeo for recruiters. This may use credits. No email is sent.</span></label></details>
+<details><summary>Optional AI wording suggestions</summary><label class="check"><input id="ai-tailor" type="checkbox"><span>Send the posting and up to five matched bullets to Groq for wording suggestions. Profile contact fields are not included.</span></label></details>
+<div class="row"><button id="review-button">Review application</button><button class="secondary" type="button" id="demo-button">Load sample posting</button></div>
+</form></section>
+<section class="card" id="portal-card" hidden><div class="card-title"><span class="step">03</span><h2>Review employer form</h2></div>
+<p class="help">Read the employer’s public questions and prepare answers locally. JobPilot does not submit the form.</p>
+<details id="portal"><summary>Application form and submission dry run</summary>
+<p id="tracked-status" aria-live="polite"></p><button id="save-posting" type="button" class="secondary">Save to tracker</button>
+<form id="portal-form"><div class="field-grid"><div><label for="first">First name</label><input id="first" autocomplete="given-name"></div><div><label for="last">Last name</label><input id="last" autocomplete="family-name"></div></div>
+<label for="email">Email</label><input id="email" type="email" autocomplete="email"><button>Load questions and check requirements</button></form>
+<div id="portal-result" aria-live="polite"></div></details></section>
+</div><section class="card" id="result" hidden aria-live="polite"></section></div></div>
+<footer><span>JobPilot · Local edition</span><span>Drafts only. No automatic sending or submissions.</span></footer></main>
 <script>
 const form=document.getElementById('review'), result=document.getElementById('result');
+const reviewButton=document.getElementById('review-button');
 const outreach=document.getElementById('outreach-panel'), applications=document.getElementById('applications-panel'), trackerPanel=document.getElementById('tracker-panel');
 trackerPanel.hidden=true;
+function navigation(active){
+ for(const id of ['applications-tab','outreach-tab','tracker-tab'])
+  document.getElementById(id).setAttribute('aria-pressed',String(id===active));
+}
 function switchPage(showOutreach){
+ navigation(showOutreach?'outreach-tab':'applications-tab');
   trackerPanel.hidden=true;outreach.hidden=!showOutreach;applications.hidden=showOutreach;
   result.hidden=showOutreach||!result.hasChildNodes();
 }
 document.getElementById('applications-tab').onclick=()=>switchPage(false);
 document.getElementById('outreach-tab').onclick=()=>switchPage(true);
-outreach.textContent='Review a job with a title and company to prepare a draft. Nothing will be sent.';
+function emptyOutreach(){
+ outreach.replaceChildren();
+ add('h2','Recruiter outreach',outreach);
+ add('p','Review a posting with a job title, employer and private profile to prepare a recruiter draft. Nothing is sent automatically.',outreach);
+}
 const trackLabels={saved:'Saved',needs_review:'Needs review',draft_ready:'Draft ready',submitted_manually:'Submitted manually'};
 const trackedStatus=document.getElementById('tracked-status');
 async function trackPost(post,status,confirmed=false){
@@ -57,6 +104,7 @@ async function trackPost(post,status,confirmed=false){
  const data=await res.json();if(!res.ok)throw new Error(data.error);return data;
 }
 async function displayTracker(){
+ navigation('tracker-tab');
  applications.hidden=true;result.hidden=true;outreach.hidden=true;trackerPanel.hidden=false;
  trackerPanel.textContent='Loading your local tracker…';
  try{
@@ -87,11 +135,12 @@ document.getElementById('save-posting').onclick=async()=>{
  }catch(error){if(snapshot===selectedJob)trackedStatus.textContent=error.message;}
 };
 const add=(tag,value,parent=result)=>{const item=document.createElement(tag);item.textContent=value;parent.append(item);return item;};
+emptyOutreach();
 let reviewSeq=0, discoverySeq=0, selectionSeq=0;
 const jobResults=document.getElementById('job-results');
 const portal=document.getElementById('portal'), portalResult=document.getElementById('portal-result');
 let selectedJob=null, portalSeq=0;
-function clearPortal(){selectedJob=null;portalSeq++;portal.hidden=true;portalResult.replaceChildren();trackedStatus.textContent='';}
+function clearPortal(){selectedJob=null;portalSeq++;document.getElementById('portal-card').hidden=true;portal.open=false;portalResult.replaceChildren();trackedStatus.textContent='';}
 for(const id of ['title','company','url'])document.getElementById(id).addEventListener('input',clearPortal);
 document.getElementById('portal-form').addEventListener('submit',async event=>{
  event.preventDefault();if(!selectedJob)return;
@@ -118,7 +167,7 @@ document.getElementById('portal-form').addEventListener('submit',async event=>{
  }catch(error){if(seq===portalSeq)portalResult.textContent=error.message;}
 });
 for(const id of ['title','company','url','jd','profile']){
- document.getElementById(id).addEventListener('input',()=>{reviewSeq++;selectionSeq++;document.getElementById('eligibility').checked=false;result.replaceChildren();result.hidden=true;outreach.textContent='Review again after changing the posting or profile.';});
+ document.getElementById(id).addEventListener('input',()=>{reviewSeq++;selectionSeq++;reviewButton.disabled=false;reviewButton.textContent='Review application';document.getElementById('eligibility').checked=false;result.replaceChildren();result.hidden=true;outreach.textContent='Review again after changing the posting or profile.';});
 }
 document.getElementById('discover').addEventListener('submit',async event=>{
  event.preventDefault();const seq=++discoverySeq;const board=document.getElementById('board').value;jobResults.textContent='Looking up live openings…';
@@ -142,7 +191,7 @@ document.getElementById('discover').addEventListener('submit',async event=>{
      if(!response.ok)throw new Error(detail.error);
      document.getElementById('title').value=job.title;document.getElementById('company').value=board;
      document.getElementById('url').value=job.url;jd.value=detail.description;jd.focus();
-     selectedJob={board,id:job.source_id,title:job.title,url:job.url};portal.hidden=false;
+     selectedJob={board,id:job.source_id,title:job.title,url:job.url};document.getElementById('portal-card').hidden=false;
     }catch(error){if(selection===selectionSeq)add('small',error.message,row);}
     finally{notice.remove();}
    };
@@ -151,7 +200,7 @@ document.getElementById('discover').addEventListener('submit',async event=>{
 });
 form.addEventListener('submit', async event=>{
  event.preventDefault(); const seq=++reviewSeq;
- result.hidden=false;result.replaceChildren();outreach.textContent='Waiting for the current review.';add('p','Reviewing…');
+ result.hidden=false;result.replaceChildren();outreach.textContent='Waiting for the current review.';add('p','Reviewing…');reviewButton.disabled=true;reviewButton.textContent='Reviewing…';
  try{
   const file=document.getElementById('profile').files[0];
   if(file&&file.size>60000)throw new Error('Profile JSON is too large.');
@@ -252,6 +301,18 @@ form.addEventListener('submit', async event=>{
   }else add('p','Use a real profile, mark required skills, and confirm you checked the full posting before preparing outreach.',outreach);
   add('p','Nothing sent.',outreach);
   add('p','Nothing submitted.');
+  result.scrollIntoView({block:'start'});
  }catch(error){if(seq!==reviewSeq)return;outreach.textContent='Review failed. No draft created.';result.replaceChildren();add('p',error.message);}
+ finally{if(seq===reviewSeq){reviewButton.disabled=false;reviewButton.textContent='Review application';}}
 });
-</script></html>
+
+document.getElementById('demo-button').addEventListener('click',()=>{
+ const example={title:'Backend Engineer (sample)',company:'Example Company',url:'https://example.com/jobs/123',
+                jd:'Build APIs and tooling.\nRequired: Python, FastAPI\nOptional: React'};
+ for(const [id,value] of Object.entries(example)){
+  const el=document.getElementById(id);el.value=value;el.dispatchEvent(new Event('input'));
+ }
+ const profile=document.getElementById('profile');profile.value='';profile.dispatchEvent(new Event('input'));
+ for(const id of ['integrate','recruiter-lookup','ai-tailor','eligibility'])document.getElementById(id).checked=false;
+ document.getElementById('jd').focus();
+});</script></body></html>
