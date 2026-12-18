@@ -39,3 +39,11 @@ With Node available, run `node test_ui.cjs` for the UI smoke test in addition to
 ### Optional Brevo delivery
 
 For a reviewed, selected posting, the Outreach page can preview one recipient, subject and body. Sandbox testing requires locally configured `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` and uses Brevo's non-delivering sandbox header. Live sending is off unless the local operator explicitly sets `JOBPILOT_LIVE_OUTREACH=1`; that path requires another confirmation of the exact preview and locks repeat attempts for a posting and recipient. Never retry an uncertain attempt blindly. Provider acceptance does not confirm delivery. The source repo contains no credentials or sent messages.
+
+### Daily workflow
+
+Use Applications to scan up to five Greenhouse boards. Leave the list blank to use the starter board list. The optional refresh runs every 30 minutes only while this tab is open and visible. Tracked manual submissions are hidden from the shortlist. For a selected posting, JobPilot can export a local answer checklist and open the employer application. The public Greenhouse feed is read-only for JobPilot; live submission credentials belong to employers, so candidate-side submission stays on the employer site.
+
+### Start the release locally
+
+On Windows, double-click `Start-JobPilot.cmd`. On other systems run `python launch.py`. Both open a loopback-only web page. Optional integrations use the install instructions above. Do not put keys in this repository. To reuse the tracker from a previous checkout, set the local `JOBPILOT_TRACKER_DB` environment variable to that database path before launching.

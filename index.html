@@ -49,8 +49,8 @@ footer{display:flex;justify-content:space-between;color:var(--muted);padding:1.1
 <div class="workspace"><section class="card" id="outreach-panel" hidden aria-live="polite"></section>
 <section class="card" id="tracker-panel" hidden aria-live="polite"></section>
 <div id="applications-panel">
-<section class="card"><div class="card-title"><span class="step">01</span><h2>Find a role</h2></div><p class="help">Search an employer’s Greenhouse board for relevant postings in India. Or paste a job you already found below.</p>
-<form id="discover"><label for="board">Employer board name</label><div class="finder"><input id="board" placeholder="e.g. stripe or rubrik" required maxlength="64" pattern="[A-Za-z0-9_\-]+"><button>Find jobs</button></div></form>
+<section class="card"><div class="card-title"><span class="step">01</span><h2>Find a role</h2></div><p class="help">Scan your saved employer list for current India postings, or paste a job you found elsewhere.</p>
+<form id="discover"><label for="board">Employer board names (up to five)</label><div class="finder"><input id="board" placeholder="stripe, rubrik, superapp" maxlength="320"><button>Scan live jobs</button></div><label class="check"><input id="auto-scan" type="checkbox"><span>Refresh every 30 minutes while this page is open</span></label></form>
 <div id="job-results" aria-live="polite"></div></section>
 <section class="card"><div class="card-title"><span class="step">02</span><h2>Prepare your application</h2></div>
 <p class="help">Use your private profile or try the synthetic sample. Exports never change the original profile.</p>
@@ -138,6 +138,7 @@ const add=(tag,value,parent=result)=>{const item=document.createElement(tag);ite
 emptyOutreach();
 let reviewSeq=0, discoverySeq=0, selectionSeq=0;
 const jobResults=document.getElementById('job-results');
+try{const saved=localStorage.getItem('jobpilot.boards');if(saved)document.getElementById('board').value=saved;}catch{}
 const portal=document.getElementById('portal'), portalResult=document.getElementById('portal-result');
 let selectedJob=null, portalSeq=0;
 function elCheckedForOutreach(){return document.getElementById('eligibility').checked;}
@@ -200,6 +201,15 @@ document.getElementById('portal-form').addEventListener('submit',async event=>{
    const list=add('ul','',portalResult);
    for(const issue of data.preflight.blockers)add('li',issue,list);
   }else add('p','No blockers detected in the published form. Submit manually on the employer site if you choose.',portalResult);
+  const open=add('a','Open the employer application',portalResult);open.href=snapshot.url;open.target='_blank';open.rel='noopener noreferrer';
+  const download=add('button','Download answer checklist',portalResult);download.className='secondary';
+  download.onclick=()=>{
+   const fields=data.fields.map(field=>field.label+': '+(field.answer??(field.status==='attach_manually'?'Attach manually':'Complete on employer site')));
+   const content=[data.title,snapshot.url,'Prepared locally. Nothing has been submitted.','',...fields,'',...data.preflight.blockers].join('\n');
+   const href=URL.createObjectURL(new Blob([content],{type:'text/plain'}));
+   const a=document.createElement('a');a.href=href;a.download='jobpilot-application-checklist.txt';a.click();
+   setTimeout(()=>URL.revokeObjectURL(href),1000);
+  };
   add('p','This draft stays local. Nothing was submitted.',portalResult);
  }catch(error){if(seq===portalSeq)portalResult.textContent=error.message;}
 });
@@ -207,14 +217,22 @@ for(const id of ['title','company','url','jd','profile']){
  document.getElementById(id).addEventListener('input',()=>{reviewSeq++;selectionSeq++;reviewButton.disabled=false;reviewButton.textContent='Review application';document.getElementById('eligibility').checked=false;result.replaceChildren();result.hidden=true;outreach.textContent='Review again after changing the posting or profile.';});
 }
 document.getElementById('discover').addEventListener('submit',async event=>{
- event.preventDefault();const seq=++discoverySeq;const board=document.getElementById('board').value;jobResults.textContent='Looking up live openings…';
+ event.preventDefault();const seq=++discoverySeq;
+ const boards=document.getElementById('board').value.split(',').map(x=>x.trim()).filter(Boolean);
+ if(boards.length>5){jobResults.textContent='Choose at most five employer boards.';return;}
+ try{localStorage.setItem('jobpilot.boards',boards.join(', '));}catch{}
+ jobResults.textContent='Scanning employer boards…';
  try{
   const res=await fetch('/api/discover',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({board})});
+    body:JSON.stringify(boards.length?{boards}:{})});
   const data=await res.json();if(seq!==discoverySeq)return;if(!res.ok)throw new Error(data.error);
-  jobResults.replaceChildren();add('p',data.jobs.length+' matches for India, Hyderabad, or Bengaluru. Eligibility not verified.',jobResults);
+  jobResults.replaceChildren();
+  add('p',data.jobs.length+' matches for India. Eligibility not verified.',jobResults);
+  add('small',data.boards.map(x=>x.name+': '+(x.available?x.matches+' matches':'unavailable')).join(' · '),jobResults);
+  if(data.already_applied_hidden)add('small',data.already_applied_hidden+' already-submitted postings hidden.',jobResults);
   for(const job of data.jobs){
-   const row=add('p','',jobResults),link=add('a',job.title+' · '+job.location,row);
+   const board=job.board;
+   const row=add('p','',jobResults),link=add('a',job.title+' · '+job.location+' · '+board,row);
    link.href=job.url;link.target='_blank';link.rel='noopener noreferrer';
    const button=add('button','Review',row);button.type='button';
    button.onclick=async ()=>{
@@ -234,6 +252,14 @@ document.getElementById('discover').addEventListener('submit',async event=>{
    };
   }
  }catch(error){if(seq===discoverySeq)jobResults.textContent=error.message;}
+});
+let autoScanTimer;
+document.getElementById('auto-scan').addEventListener('change',event=>{
+ clearInterval(autoScanTimer);
+ if(event.target.checked){
+  const search=()=>{if(!document.hidden)document.getElementById('discover').requestSubmit();};
+  search();autoScanTimer=setInterval(search,30*60*1000);
+ }
 });
 form.addEventListener('submit', async event=>{
  event.preventDefault(); const seq=++reviewSeq;

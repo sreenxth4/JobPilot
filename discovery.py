@@ -1,4 +1,5 @@
 """Read-only discovery from the documented public Greenhouse Job Board API."""
+from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -52,7 +53,7 @@ def postings(payload, board, locations=PREFERRED):
             parser.feed(unescape(description[:100000]))
         updated = item.get("updated_at")
         updated = updated if isinstance(updated,str) else ""
-        record = {"id": f"greenhouse:{board}:{ident}", "title":title,"location":city,"url":url,"source_id":ident,
+        record = {"id": f"greenhouse:{board}:{ident}", "title":title,"location":city,"url":url,"source_id":ident,"board":board.casefold(),
                   "updated_at":updated,"description":"\n".join(filter(None,parser.parts))[:12000],
                   "eligibility":"unverified","early_career_title":bool(EARLY.search(title))}
         if ident not in by_id or updated > by_id[ident]["updated_at"]:
@@ -89,6 +90,31 @@ def get_description(board, job_id):
     parser = PlainText()
     parser.feed(unescape(description[:100000]))
     return "\n".join(filter(None,parser.parts))[:12000]
+
+DEFAULT_BOARDS=("stripe","rubrik","superapp")
+
+def discover_many(boards, locations=PREFERRED, fetch=discover):
+    if not isinstance(boards,list) or not 1<=len(boards)<=5:
+        raise ValueError("Enter between one and five board names.")
+    if any(not isinstance(board,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",board) for board in boards):
+        raise ValueError("Use board names such as stripe, not URLs.")
+    boards=list(dict.fromkeys(board.casefold() for board in boards))
+    def read(board):
+        try:
+            return {"board":board,"jobs":fetch(board,locations)}
+        except (ValueError,URLError,TimeoutError):
+            return {"board":board,"error":"Employer board unavailable."}
+    with ThreadPoolExecutor(max_workers=len(boards)) as executor:
+        results=list(executor.map(read,boards))
+    jobs={}
+    for row in results:
+        for job in row.get("jobs",[]):
+            old=jobs.get(job["id"])
+            if old is None or job["updated_at"]>old["updated_at"]:
+                jobs[job["id"]]=job
+    return {"jobs":sorted(jobs.values(),key=lambda j:(j["early_career_title"],j["updated_at"],j["id"]),reverse=True),
+            "boards":[{"name":row["board"],"available":"error" not in row,
+                       "matches":len(row.get("jobs",[]))} for row in results]}
 
 if __name__ == "__main__":
     import argparse

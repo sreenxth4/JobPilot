@@ -7,7 +7,7 @@ import re
 import sys
 from jobpilot import draft
 from drafts import make_artifacts
-from discovery import discover, get_description
+from discovery import DEFAULT_BOARDS, discover_many, get_description
 from resume import KINDS, render_resume, validate_details
 from resume_docx import render_docx
 from integrations.tailor import suggest, apply_reviewed
@@ -139,7 +139,16 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/discover":
                 if not isinstance(data, dict):
                     raise ValueError("Expected a JSON object.")
-                result = {"jobs": discover(data.get("board"))[:30]}
+                boards=data.get("boards")
+                if boards is None:
+                    boards=[data["board"]] if data.get("board") else list(DEFAULT_BOARDS)
+                result=discover_many(boards)
+                applied={(item["board"],item["job_id"]) for item in list_posts()
+                         if item["status"]=="submitted_manually"}
+                before=len(result["jobs"])
+                result["jobs"]=[item for item in result["jobs"] if (item["board"],item["source_id"]) not in applied]
+                result["already_applied_hidden"]=before-len(result["jobs"])
+                result["jobs"]=result["jobs"][:50]
             elif self.path == "/api/job-description":
                 if not isinstance(data, dict):
                     raise ValueError("Expected a JSON object.")
