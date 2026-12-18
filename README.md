@@ -35,3 +35,7 @@ Optional AI wording suggestions use AI-CRM's original Groq client wrapper. They 
 The interface groups discovery, résumé review, and employer questions under Applications, with separate Outreach and Tracker pages. **Load sample posting** fills a fictional job and clears any selected personal file or paid-provider switches. No action is sent to a third party unless the user explicitly selects a configured provider lookup or wording suggestion.
 
 With Node available, run `node test_ui.cjs` for the UI smoke test in addition to the Python suite. It checks that the sample clears personal data and provider switches, the review stays in draft mode, and navigation switches among the three workspace views.
+
+### Optional Brevo delivery
+
+For a reviewed, selected posting, the Outreach page can preview one recipient, subject and body. Sandbox testing requires locally configured `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` and uses Brevo's non-delivering sandbox header. Live sending is off unless the local operator explicitly sets `JOBPILOT_LIVE_OUTREACH=1`; that path requires another confirmation of the exact preview and locks repeat attempts for a posting and recipient. Never retry an uncertain attempt blindly. Provider acceptance does not confirm delivery. The source repo contains no credentials or sent messages.

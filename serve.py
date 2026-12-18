@@ -11,6 +11,7 @@ from discovery import discover, get_description
 from resume import KINDS, render_resume, validate_details
 from resume_docx import render_docx
 from integrations.tailor import suggest, apply_reviewed
+from integrations.send import deliver, email_preview
 from application import draft_application
 from tracker import track, list_posts
 from integrations.crm import run_crm
@@ -126,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get_content_type() != "application/json":
             self.send_body(415, "application/json", b'{"error":"Expected application/json."}')
             return
-        if self.path not in {"/api/review", "/api/discover", "/api/job-description", "/api/application-draft", "/api/track", "/api/resume-export"}:
+        if self.path not in {"/api/review", "/api/discover", "/api/job-description", "/api/application-draft", "/api/track", "/api/resume-export", "/api/outreach-preview", "/api/outreach-deliver"}:
             self.send_error(404)
             return
         try:
@@ -150,6 +151,10 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Expected a JSON object.")
                 revised=apply_reviewed(data.get("resume"),data.get("edits"))
                 result={"resume_docx":base64.b64encode(render_docx(revised)).decode("ascii")}
+            elif self.path == "/api/outreach-preview":
+                result = email_preview(data)
+            elif self.path == "/api/outreach-deliver":
+                result = deliver(data)
             elif self.path == "/api/track":
                 result = track(data)
             else:

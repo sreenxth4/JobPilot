@@ -74,7 +74,7 @@ footer{display:flex;justify-content:space-between;color:var(--muted);padding:1.1
 <label for="email">Email</label><input id="email" type="email" autocomplete="email"><button>Load questions and check requirements</button></form>
 <div id="portal-result" aria-live="polite"></div></details></section>
 </div><section class="card" id="result" hidden aria-live="polite"></section></div></div>
-<footer><span>JobPilot · Local edition</span><span>Drafts only. No automatic sending or submissions.</span></footer></main>
+<footer><span>JobPilot · Local edition</span><span>Review before sending. No automatic submissions.</span></footer></main>
 <script>
 const form=document.getElementById('review'), result=document.getElementById('result');
 const reviewButton=document.getElementById('review-button');
@@ -140,6 +140,43 @@ let reviewSeq=0, discoverySeq=0, selectionSeq=0;
 const jobResults=document.getElementById('job-results');
 const portal=document.getElementById('portal'), portalResult=document.getElementById('portal-result');
 let selectedJob=null, portalSeq=0;
+function elCheckedForOutreach(){return document.getElementById('eligibility').checked;}
+function attachEmailControls(panel,posting,draft,seq){
+ const frame=add('details','',panel);
+ add('summary','Preview delivery to one recruiter',frame);
+ const recipient=add('input','',frame);recipient.type='email';recipient.placeholder='Recruiter email';recipient.setAttribute('aria-label','Recruiter email');
+ const subject=add('input','',frame);subject.value=draft.subject;subject.setAttribute('aria-label','Email subject');
+ const body=add('textarea','',frame);body.value=draft.body;body.setAttribute('aria-label','Email message');
+ const preview=add('button','Preview exact message',frame);preview.className='secondary';
+ const stage=add('div','',frame);
+ let token=0;
+ for(const item of [recipient,subject,body])item.oninput=()=>{token++;stage.replaceChildren();};
+ preview.onclick=async()=>{
+  const k=++token;stage.textContent='Preparing preview…';
+  const draftData={board:posting.board,id:posting.id,recipient:recipient.value,subject:subject.value,body:body.value};
+  try{
+   const response=await fetch('/api/outreach-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(draftData)});
+   const data=await response.json();if(seq!==reviewSeq||k!==token)return;if(!response.ok)throw new Error(data.error);
+   stage.replaceChildren();add('p','To: '+data.message.recipient,stage);add('p','Subject: '+data.message.subject,stage);
+   add('p',data.message.body,stage);
+   const run=async(mode)=>{
+    if(seq!==reviewSeq||k!==token)return;
+    if(!confirm(mode==='sandbox'?'Send this exact draft to Brevo sandbox? No email will be delivered.':'Send this exact email to '+data.message.recipient+'?'))return;
+    const receipt=add('p','Requesting '+mode+'…',stage);
+    for(const button of stage.querySelectorAll('button'))button.disabled=true;
+    try{
+     const res=await fetch('/api/outreach-deliver',{method:'POST',headers:{'Content-Type':'application/json'},
+       body:JSON.stringify({...draftData,mode,confirm:true,fingerprint:data.fingerprint})});
+     const out=await res.json();if(!res.ok)throw new Error(out.error);
+     receipt.textContent=out.sent?'Brevo accepted the email. Delivery is not confirmed.':'Brevo accepted the sandbox payload. No email was delivered.';
+    }catch(error){receipt.textContent=error.message;}
+   };
+   add('button','Test in Brevo sandbox',stage).onclick=()=>run('sandbox');
+   if(data.live_enabled)add('button','Send exact email',stage).onclick=()=>run('live');
+   else add('small','Live sending is disabled. Sandbox also needs a local Brevo key and sender.',stage);
+  }catch(error){if(seq===reviewSeq&&k===token)stage.textContent=error.message;}
+ };
+}
 function clearPortal(){selectedJob=null;portalSeq++;document.getElementById('portal-card').hidden=true;portal.open=false;portalResult.replaceChildren();trackedStatus.textContent='';}
 for(const id of ['title','company','url'])document.getElementById(id).addEventListener('input',clearPortal);
 document.getElementById('portal-form').addEventListener('submit',async event=>{
@@ -298,6 +335,8 @@ form.addEventListener('submit', async event=>{
   if(data.outreach && (!data.integration || data.integration.outreach.brevo_preview)){
    add('p','Subject: '+data.outreach.subject,outreach);
    const body=add('div',data.outreach.body,outreach);body.style.whiteSpace='pre-wrap';
+   const posting=selectedJob;
+   if(posting&&elCheckedForOutreach()) attachEmailControls(outreach,posting,data.outreach,seq);
   }else add('p','Use a real profile, mark required skills, and confirm you checked the full posting before preparing outreach.',outreach);
   add('p','Nothing sent.',outreach);
   add('p','Nothing submitted.');
