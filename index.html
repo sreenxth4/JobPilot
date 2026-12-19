@@ -37,7 +37,9 @@ details{border:1px solid var(--line);border-radius:11px;padding:.65rem .8rem;mar
 footer{display:flex;justify-content:space-between;color:var(--muted);padding:1.1rem 0 1.6rem;font-size:.82rem;border-top:1px solid var(--line);margin-top:.65rem;gap:1rem}
 @media(max-width:740px){.shell{width:min(100% - 24px,1160px)}.layout{grid-template-columns:1fr;gap:.7rem}.sidebar{position:static}.sidebar nav{display:flex;overflow:auto}.sidebar nav button{white-space:nowrap;text-align:center}.side-note{display:none}.hero{margin-top:.8rem}.toprow{min-height:60px}}
 @media(max-width:450px){.field-grid,.finder{grid-template-columns:1fr}.finder button{justify-self:start}.badge{font-size:.68rem}.hero{border-radius:17px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}</style></head><body>
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.job-brief{margin:.5rem 0 .65rem;padding:.8rem .95rem;border:1px solid var(--border,#dfe6ec);border-radius:10px}.job-brief h3{margin:0 0 .4rem}.job-brief ul{margin:.25rem 0 .55rem;padding-left:1.25rem}.job-brief li{margin:.2rem 0}.job-brief[hidden]{display:none}
+</style></head><body>
 <header class="topbar"><div class="shell toprow"><div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 11l18-7-7 16-3-7-8-2zM11 13l6-5"/></svg></span>JobPilot</div><span class="badge">Local workspace</span></div></header>
 <main class="shell">
 <section class="hero"><div class="hero-content"><p class="eyebrow">Your job search, in one place</p><h1>Find, tailor, and track your applications</h1><p>Bring in a real posting, build a résumé draft from your experience, and see what still needs review before you apply.</p></div></section>
@@ -57,7 +59,8 @@ footer{display:flex;justify-content:space-between;color:var(--muted);padding:1.1
 <form id="review">
 <div class="field-grid"><div><label for="title">Job title</label><input id="title" maxlength="160" placeholder="Backend Engineer"></div><div><label for="company">Company</label><input id="company" maxlength="160" placeholder="Employer name"></div></div>
 <label for="url">Job URL (optional)</label><input id="url" type="url" placeholder="https://example.com/jobs/123">
-<label for="jd">Job description</label><textarea id="jd" required rows="6" placeholder="Paste the full description. To check a specific skill, add a line like Required: Python, FastAPI."></textarea>
+<section id="job-brief" class="job-brief" aria-label="Job brief" aria-live="polite" tabindex="-1" hidden></section>
+<details id="jd-details" open><summary>Full job description</summary><label for="jd">Job description</label><textarea id="jd" required rows="6" placeholder="Paste the full description. To check a specific skill, add a line like Required: Python, FastAPI."></textarea></details>
 <label for="profile">Private candidate profile (JSON)</label><input id="profile" type="file" accept=".json,application/json"><small>No file selected? JobPilot uses clearly marked sample data.</small>
 <details><summary>Check graduation and experience requirements</summary><div class="field-grid"><div><label for="grad-year">Graduation year (optional)</label><input id="grad-year" type="number" min="2020" max="2099" step="1"></div><div><label for="pro-months">Professional experience in months, excluding internships (optional)</label><input id="pro-months" type="number" min="0" max="600" step="1"></div></div></details>
 <label class="check"><input id="eligibility" type="checkbox"><span>I reviewed the full posting, including graduation year, experience, and work eligibility.</span></label>
@@ -231,6 +234,53 @@ document.getElementById('portal-form').addEventListener('submit',async event=>{
 for(const id of ['title','company','url','jd','profile','grad-year','pro-months']){
  document.getElementById(id).addEventListener('input',()=>{reviewSeq++;selectionSeq++;reviewButton.disabled=false;reviewButton.textContent='Review application';document.getElementById('eligibility').checked=false;result.replaceChildren();result.hidden=true;outreach.textContent='Review again after changing the posting or profile.';});
 }
+function jobBrief(description){
+ const groups={duties:[],overview:[],requirements:[]};
+ let section='';
+ const omit=/^(?:about(?: the)? (?:company|employer)|about us|about superapp|our products|our mission|benefits|perks|what we offer|why join|equal opportunity|how to apply|compensation and benefits|voluntary self.identification)\b/i;
+ const req=/^(?:about you|qualifications|requirements|required qualifications|preferred qualifications|minimum qualifications|basic qualifications|what you(?:'ll| will) need|what you bring|who you are|must.haves|nice.to.haves)\s*:?\s*$/i;
+ const duty=/^(?:the role|role overview|responsibilities|key responsibilities|what you(?:'ll| will) do|what you(?:'ll| will) work on|your impact)\s*:?\s*$/i;
+ const inline=/^(?:required(?: skills?)?|mandatory skills?|(?:preferred|required|minimum) experience|experience|preferred skills?|minimum qualifications|work authorization|graduation(?: date)?|location|education)\s*:/i;
+ const boilerplate=/equal opportunity|reasonable accommodation|regardless of how you identify|research shows that in order to apply|privacy notice/i;
+ const short=x=>{
+  const s=x.replace(/\s+/g,' ').trim();
+  if(s.length<=185)return s;
+  const first=s.match(/^.{35,180}?[.!?](?=\s|$)/)?.[0];
+  return first??s.slice(0,182).replace(/\s+\S*$/,'')+'…';
+ };
+ const seen=new Set();
+ function put(group,line){const s=short(line),key=s.toLowerCase();if(s&&!seen.has(key)){seen.add(key);groups[group].push(s);}}
+ for(const raw of description.split(/\r?\n/).slice(0,450)){
+  const line=raw.trim().replace(/^(?:[-*•]|\d+[.)])\s+/,'').replace(/’/g,"'");
+  if(!line)continue;
+  if(req.test(line)){section='requirements';continue;}
+  if(duty.test(line)){section=/^(?:the role|role overview)\b/i.test(line)?'overview':'duties';continue;}
+  if(omit.test(line)||/^#li-/i.test(line)){section='omit';continue;}
+  if(boilerplate.test(line))continue;
+  if(inline.test(line)){put('requirements',line);continue;}
+  if(section==='duties'||section==='overview'||section==='requirements')put(section,line);
+  else if(!section&&/\b(?:responsible for|you will|you'll|we're hiring|build|develop|implement)\b/i.test(line))put('duties',line);
+ }
+ return {duties:(groups.duties.length?groups.duties:groups.overview).slice(0,2),requirements:groups.requirements.slice(0,4)};
+}
+function showJobBrief(){
+ const brief=document.getElementById('job-brief'), jd=document.getElementById('jd');
+ const {duties,requirements}=jobBrief(jd.value);
+ brief.replaceChildren();
+ if(!jd.value.trim()){brief.hidden=true;return;}
+ brief.hidden=false;
+ add('h3','At a glance',brief);
+ if(!duties.length&&!requirements.length){add('p','No clearly labeled role highlights. Open the full description to review the details.',brief);return;}
+ for(const [label,items] of [['What you’d do',duties],['What they’re looking for',requirements]]){
+  if(!items.length)continue;
+  add('strong',label,brief);
+  const list=add('ul','',brief);
+  for(const item of items)add('li',item,list);
+ }
+ add('small','Highlights only. Matching still uses the full description.',brief);
+}
+
+document.getElementById('jd').addEventListener('input',showJobBrief);
 document.getElementById('discover').addEventListener('submit',async event=>{
  event.preventDefault();const seq=++discoverySeq;
  const boards=document.getElementById('board').value.split(',').map(x=>x.trim()).filter(Boolean);
@@ -261,7 +311,7 @@ document.getElementById('discover').addEventListener('submit',async event=>{
      if(selection!==selectionSeq)return;
      if(!response.ok)throw new Error(detail.error);
      document.getElementById('title').value=job.title;document.getElementById('company').value=board;
-     document.getElementById('url').value=job.url;jd.value=detail.description;jd.focus();
+     document.getElementById('url').value=job.url;jd.value=detail.description;showJobBrief();document.getElementById('jd-details').open=false;document.getElementById('job-brief').focus();
      selectedJob={board,id:job.source_id,title:job.title,url:job.url};document.getElementById('portal-card').hidden=false;
     }catch(error){if(selection===selectionSeq)add('small',error.message,row);}
     finally{notice.remove();}
@@ -409,4 +459,5 @@ document.getElementById('demo-button').addEventListener('click',()=>{
  for(const id of ['profile','grad-year','pro-months']){const input=document.getElementById(id);input.value='';input.dispatchEvent(new Event('input'));}
  for(const id of ['integrate','recruiter-lookup','ai-tailor','eligibility'])document.getElementById(id).checked=false;
  document.getElementById('jd').focus();
+ showJobBrief();document.getElementById('jd-details').open=true;
 });</script></body></html>
