@@ -8,6 +8,7 @@ COHORT=re.compile(rf"\bgraduat(?:ing|e|ed)\s+in\s+({YEAR}(?:\s*(?:or\s+|and\s+|,
 EXP=re.compile(r"\b(at least|minimum(?: of)?|no more than|at most|up to|maximum(?: of)?)\s+(\d{1,2})\s*(years?|months?)(?:\s+of)?\s+((?:(?:full[- ]time|professional|production|industry|relevant|work)\s+){0,4})experience\b",re.I)
 RANGE=re.compile(r"\b(\d{1,2})(?:\s*[–-]\s*\d{1,2}|\+)?\s*(years?|months?)(?:\s+of)?\s+(?:(?:full[- ]time|professional|production|industry|relevant|work)\s+){0,4}experience\b",re.I)
 REVERSED=re.compile(r"\bminimum\s+(?:(?:professional|full[- ]time)\s+)?experience\s+of\s+(\d{1,2})(?:\s*[–-]\s*\d{1,2}|\+)?\s*(years?|months?)\b",re.I)
+LABELED = re.compile(r"^\s*(?:[-*•]\s*)?(?:(required|minimum|mandatory|preferred)\s+)?experience(?:\s+required)?\s*:\s*(\d{1,2})(?:\s*[-–—]\s*(\d{1,2})|\s*\+)?\s*(years?|months?)\b",re.I)
 PREFERRED=re.compile(r"\b(?:preferred|nice to have|nice-to-have|a plus|ideally|bonus)\b",re.I)
 
 def candidate_facts(raw):
@@ -43,6 +44,14 @@ def analyze_eligibility(jd,facts=None):
             requirement_section=True
             continue
         preferred=preference_section or bool(PREFERRED.search(line))
+        labeled=LABELED.match(line)
+        if labeled:
+            qualifier,low,high,unit=labeled.groups()
+            label=f"Experience: {low}" + (f"–{high}" if high else ("+" if "+" in labeled[0] else "")) + f" {unit.lower()} (confirm scope)"
+            explicit=bool(re.search(r"\b(required|minimum|mandatory)\b",line.split(":",1)[0],re.I))
+            outside=int(low)*(12 if unit.lower().startswith("year") else 1)>24
+            add(label,line,False if outside and (explicit or requirement_section) else None,preferred and not explicit)
+            continue
         for match in [*DEGREE.finditer(line),*DEGREE_OBTAINED.finditer(line)]:
             kind,year=match[1].lower(),int(match[2])
             decision=None if years is None or years==year else years<year if kind=="by" else years>year

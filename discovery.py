@@ -10,9 +10,16 @@ import re
 HOST = "boards-api.greenhouse.io"
 MAX_FEED = 8 * 1024 * 1024
 PREFERRED = ("hyderabad", "bengaluru", "bangalore", "india")
-TARGET = re.compile(r"\b(?:software|sde|backend|back-end|python|machine learning|ai|data engineer)\b", re.I)
+TARGET = re.compile(r"\b(?:software|sde|backend|back[- ]end|front[ -]?end|full[ -]?stack|python|machine learning|ai|llm|data engineer|(?:model|coding|llm|ai) evaluation|benchmark(?:ing)? engineer)\b", re.I)
 SENIOR = re.compile(r"\b(?:senior|sr|staff|principal|director|manager|architect|lead|head)\b", re.I)
-EARLY = re.compile(r"\b(?:junior|associate|graduate|intern|entry|early careers?|new grad|engineer i)\b", re.I)
+EARLY = re.compile(r"\b(?:junior|associate|graduate|intern|entry|early careers?|new grad|trainee|engineer\s+(?:i|1))\b", re.I)
+
+TRAINEE = re.compile(r'^(?:(?:graduate|associate|junior)\s+)?engineer(?:ing)? trainee$|^graduate engineer$', re.I)
+NON_SOFTWARE = re.compile(r'\b(?:hardware|mechanical|civil|electrical|manufacturing)\b', re.I)
+
+def prioritize(rows):
+    ranked = sorted(rows, key=lambda x:(not x.get('description_review_only',False),x['early_career_title'],x['updated_at'],x['id']), reverse=True)
+    return [x for x in ranked if not x.get('description_review_only',False)] + [x for x in ranked if x.get('description_review_only',False)][:5]
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -57,9 +64,11 @@ def postings(payload, board, locations=PREFERRED):
                 continue
         except ValueError:
             continue
-        if not TARGET.search(title) or SENIOR.search(title):
+        direct = bool(TARGET.search(title)) and not (NON_SOFTWARE.search(title) and re.search(r"\bbenchmark", title, re.I) and not re.search(r"\b(?:software|ai|llm|model)\b", title, re.I))
+        review_only = not direct and bool(TRAINEE.fullmatch(title.strip()))
+        if SENIOR.search(title) or not (direct or review_only):
             continue
-        if locations and not any(x.casefold() in city.casefold() for x in locations):
+        if locations and not any(re.search(r"(?<!\w)" + re.escape(x) + r"(?!\w)", city, re.I) for x in locations):
             continue
         description = item.get("content")
         parser = PlainText()
@@ -70,10 +79,10 @@ def postings(payload, board, locations=PREFERRED):
         updated = updated if isinstance(updated,str) else ""
         record = {"id": f"greenhouse:{board}:{ident}", "title":title,"location":city,"url":url,"source_id":ident,"board":board.casefold(),
                   "updated_at":updated,"description":parser.text()[:12000],
-                  "eligibility":"unverified","early_career_title":bool(EARLY.search(title))}
+                  "eligibility":"unverified","early_career_title":bool(EARLY.search(title)), "description_review_only":review_only}
         if ident not in by_id or updated > by_id[ident]["updated_at"]:
             by_id[ident] = record
-    return sorted(by_id.values(), key=lambda x:(x["early_career_title"],x["updated_at"],x["id"]), reverse=True)
+    return prioritize(by_id.values())
 
 def load_feed(board, job_id=None, questions=False):
     if not isinstance(board,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}",board):
@@ -127,7 +136,7 @@ def discover_many(boards, locations=PREFERRED, fetch=discover):
             old=jobs.get(job["id"])
             if old is None or job["updated_at"]>old["updated_at"]:
                 jobs[job["id"]]=job
-    return {"jobs":sorted(jobs.values(),key=lambda j:(j["early_career_title"],j["updated_at"],j["id"]),reverse=True),
+    return {"jobs":prioritize(jobs.values()),
             "boards":[{"name":row["board"],"available":"error" not in row,
                        "matches":len(row.get("jobs",[]))} for row in results]}
 

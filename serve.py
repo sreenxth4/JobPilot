@@ -59,21 +59,28 @@ def review(data):
     profile = validate_profile(data["profile"]) if personal else json.loads((ROOT / "examples/profile.json").read_text(encoding="utf-8"))
     skills = sorted({s for fact in profile["facts"] for s in fact["skills"]}, key=str.casefold)
     requirements = []
+    explicit = {}
     for line in jd.splitlines():
         line = line.strip().lstrip("*•- ").strip()
         marker, sep, value = line.partition(":")
-        if sep and marker.lower() in {"required", "optional"} and value.strip():
-            for skill in (s.strip() for s in value.split(",")):
+        marker = marker.strip().casefold()
+        hard = marker in {"required", "required skill", "required skills", "mandatory skill", "mandatory skills"}
+        soft = marker in {"optional", "optional skills", "preferred skill", "preferred skills"}
+        if sep and (hard or soft) and value.strip():
+            parts = [value] if re.search(r"\b(?:one of|either|any of|or)\b",value,re.I) else re.split(r"[,;]",value)
+            for skill in (s.strip().rstrip(".").strip() for s in parts):
                 if skill:
-                    requirements.append({"id": str(len(requirements)+1), "skill": skill,
-                                         "required": marker.lower()=="required"})
+                    key = skill.casefold()
+                    if key not in explicit or hard:
+                        explicit[key] = {"skill":skill,"required":hard}
+    requirements = [{"id":str(i),**r} for i,r in enumerate(explicit.values(),1)]
     if not requirements:
         for skill in skills:
             if re.search(r"(?<!\w)" + re.escape(skill) + r"(?!\w)", jd, re.I):
                 requirements.append({"id": str(len(requirements)+1), "skill": skill, "required": False})
     result = draft({"id":"manual-review","source_url":url,"requirements":requirements}, profile)
     result["state"] = "needs_review"
-    result["note"] = ("Only lines marked Required: are evaluated as hard requirements. "
+    result["note"] = ("Explicit Required and Mandatory Skills lines are checked; review alternatives against the full posting. "
                       "Other detected skills are suggestions, not a full eligibility check. " +
                       ("Your selected profile was used without saving it." if personal else "This demo uses a synthetic profile."))
     result = make_artifacts(result, data)

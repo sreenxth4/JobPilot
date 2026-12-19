@@ -248,6 +248,7 @@ document.getElementById('discover').addEventListener('submit',async event=>{
   for(const job of data.jobs){
    const board=job.board;
    const row=add('p','',jobResults),link=add('a',job.title+' · '+job.location+' · '+board,row);
+   if(job.description_review_only)add('small',' · Check description (role type unverified)',row);
    link.href=job.url;link.target='_blank';link.rel='noopener noreferrer';
    const button=add('button','Review',row);button.type='button';
    button.onclick=async ()=>{
@@ -349,7 +350,7 @@ form.addEventListener('submit', async event=>{
   add('h3','Requirement coverage');
   const counts=data.required_coverage;
   add('p',counts.checked?counts.supported+' of '+counts.checked+' explicit required skills supported.':'No explicit requirements checked.');
-  if(!data.coverage.length)add('p','No sample skills found. Mark requirements with Required: to check them explicitly.');
+  if(!data.coverage.length)add('p','No sample skills found. Use Required: or Mandatory Skills: for explicit checks.');
   const requirements=add('ul','');
   for(const req of data.coverage)add('li',req.skill+': '+(req.evidence_ids.length?'supported':req.required?'missing required evidence':'no evidence'),requirements);
   add('h3','Résumé evidence');
