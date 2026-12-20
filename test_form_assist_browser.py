@@ -92,7 +92,7 @@ def run():
             setup.goto(f"chrome-extension://{ext}/popup.html")
             for k,v in PROFILE.items():setup.locator(f"[name={k}]").fill(v)
             setup.get_by_role("button",name="Save approved details").click()
-            setup.get_by_text("Approved details saved for this browser session.").wait_for()
+            setup.get_by_text("Saved for this session. Close this panel to use the widget.").wait_for()
             # Production popup registration function is exercised with the browser already on a supported URL.
             page=context.new_page()
             page.goto(BASE+"42")

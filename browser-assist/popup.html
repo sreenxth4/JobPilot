@@ -6,22 +6,22 @@
  label{display:block}input:not([type=file]){box-sizing:border-box;width:100%;border:1px solid #7e9c92;padding:5px;border-radius:5px}
  .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.wide{grid-column:1/-1}
  button{font:inherit;background:#006859;color:white;border:0;border-radius:6px;padding:6px 10px;font-weight:700;margin:6px 5px 3px 0}
- button.secondary{background:#e0eeea;color:#15333b}button:disabled{opacity:.55}#status{min-height:1.3em}
+ button.secondary{background:#e0eeea;color:#15333b}button:disabled{opacity:.55}#status{min-height:1.3em}#save-status{margin:4px 0;font-weight:600}#save-status[data-error="true"]{color:#9b2418}
 </style>
 <h1>JobPilot AI CRM</h1>
 <p>Enable a Greenhouse site once. The widget will appear on its job tabs, including new ones.</p>
 <button id="enable" disabled>Enable widget on this site</button><button id="disable" class="secondary" hidden>Disable this site</button>
 <hr>
 <h2>Approved details for this browser session</h2>
-<p>Stored in browser memory only. Saving doesn’t fill or upload anything.</p>
-<form id="profile" class="grid" autocomplete="off">
+<p>Enter at least one detail. The rest are optional. Saving doesn’t fill or upload anything.</p>
+<form id="profile" class="grid" autocomplete="off" novalidate>
  <label>First name <input name="first_name" maxlength="100"></label>
  <label>Last name <input name="last_name" maxlength="100"></label>
  <label class="wide">Email <input name="email" type="email" maxlength="250"></label>
  <label class="wide">Phone (when no separate country selector) <input name="phone" type="tel" maxlength="32"></label>
- <label class="wide">LinkedIn profile URL <input name="linkedin_url" type="url" maxlength="250"></label>
- <label class="wide">GitHub profile URL <input name="github_url" type="url" maxlength="250"></label>
- <div class="wide"><button type="submit">Save approved details</button></div>
+ <label class="wide">LinkedIn profile URL <input name="linkedin_url" type="text" inputmode="url" maxlength="250"></label>
+ <label class="wide">GitHub profile URL <input name="github_url" type="text" inputmode="url" maxlength="250"></label>
+ <div class="wide"><p id="save-status" role="status" aria-live="polite" hidden></p><button id="save" type="submit">Save approved details</button></div>
 </form>
 <label for="packet">Or import a JobPilot form-fill file for one posting</label>
 <input id="packet" type="file" accept=".json,application/json">

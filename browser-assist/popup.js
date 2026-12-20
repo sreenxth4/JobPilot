@@ -45,13 +45,51 @@ disable.addEventListener('click',async()=>{
   disable.hidden=true;say('Widget disabled for this site. Refresh open tabs to remove the button.');
  }catch{say('Open browser extension settings to check site access.');}
 });
+const save=by('save'),saveStatus=by('save-status');
+let saving=false;
+function showSave(message,error=false){
+ saveStatus.hidden=!message;saveStatus.textContent=message;saveStatus.dataset.error=String(error);
+}
+function normalizeProfileLink(raw,field){
+ const value=raw.trim();
+ if(!value)return '';
+ const u=new URL(/^[a-z][a-z0-9+.-]*:/i.test(value)?value:'https://'+value);
+ const linkedin=field==='linkedin_url';
+ const hosts=linkedin?['linkedin.com','www.linkedin.com']:['github.com','www.github.com'];
+ if(u.protocol!=='https:'||u.username||u.password||u.port||!hosts.includes(u.hostname))
+  throw new Error('Enter a valid '+crm.labels[field]+' link.');
+ u.search='';u.hash='';
+ if(!linkedin)u.hostname='github.com';
+ return u.href;
+}
+profile.addEventListener('input',()=>{if(!saving){save.textContent='Save approved details';showSave('');}});
 profile.addEventListener('submit',async event=>{
  event.preventDefault();
+ if(saving)return;
+ let answers;
  try{
-  const answers=crm.approvedAnswers(Object.fromEntries(new FormData(profile)));
-  await chrome.storage.session.set({crmContact:answers});
-  say('Approved details saved for this browser session.');
- }catch(error){say(error.message);}
+  const entered=Object.fromEntries(new FormData(profile));
+  for(const key of ['linkedin_url','github_url']){
+   try{entered[key]=normalizeProfileLink(entered[key],key);}
+   catch{throw new Error('Enter a valid '+crm.labels[key]+' link, or leave it blank.');}
+  }
+  answers=crm.approvedAnswers(entered);
+ }catch(error){showSave(error.message,true);return;}
+ saving=true;save.disabled=true;save.textContent='Saving…';showSave('');
+ try{
+  const session=chrome.storage?.session;
+  if(!session)throw new Error('Browser session storage unavailable.');
+  await session.set({crmContact:answers});
+  const {crmContact}=await session.get('crmContact');
+  if(!crmContact||Object.keys(crmContact).length!==Object.keys(answers).length||
+     Object.entries(answers).some(([k,v])=>crmContact[k]!==v))throw new Error('Could not verify save.');
+  for(const [k,v] of Object.entries(answers))profile.elements[k].value=v;
+  save.textContent='Saved';
+  showSave('Saved for this session. Close this panel to use the widget.');
+ }catch{
+  save.textContent='Save approved details';
+  showSave('Couldn’t save in this browser session. Reload JobPilot in Extensions, then try again.',true);
+ }finally{saving=false;save.disabled=false;}
 });
 let version=0,pending=null;
 const preview=by('packet-preview'),approve=by('save-packet');
@@ -88,8 +126,8 @@ by('clear').addEventListener('click',async()=>{
  version++;discardPreview();
  try{
   await chrome.storage.session.remove(['crmContact','crmJobPacket']);
-  profile.reset();by('packet').value='';say('Saved details and posting file cleared.');
+  profile.reset();by('packet').value='';save.textContent='Save approved details';showSave('');say('Saved details and posting file cleared.');
  }catch{say('Could not clear stored details. Restart the browser to clear this session.');
  }
 });
-setup().catch(()=>say('Could not open JobPilot settings. Try reopening the toolbar.'));
+setup().catch(()=>{say('Could not open JobPilot settings. Try reopening the toolbar.');showSave('Couldn’t load browser session storage. Reload JobPilot in Extensions.',true);});
