@@ -38,6 +38,25 @@
   if(!Object.keys(answers).length)throw new Error('Enter at least one approved field.');
   return answers;
  }
+ function contactProfile(data){
+  if(data?.kind==='jobpilot-contact-profile-v1')return approvedAnswers(data.answers);
+  if(!Array.isArray(data?.facts)||!data.resume||typeof data.resume!=='object'||Array.isArray(data.resume))
+   throw new Error('Choose a JobPilot profile JSON, not a résumé or an application file.');
+  const answers={},name=typeof data.resume.name==='string'?data.resume.name.trim().split(/\s+/):[];
+  if(name.length>=1)answers.first_name=name[0];
+  if(name.length>=2)answers.last_name=name.slice(1).join(' ');
+  const grouped={email:new Set(),phone:new Set(),linkedin_url:new Set(),github_url:new Set()};
+  for(const item of (Array.isArray(data.resume.contact)?data.resume.contact:[]).slice(0,16)){
+   if(typeof item!=='string'||item.length>250)continue;
+   const value=item.trim().replace(/^mailto:/i,'');
+   if(profileURL(value,'linkedin_url'))grouped.linkedin_url.add(value);
+   else if(profileURL(value,'github_url'))grouped.github_url.add(value);
+   else if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))grouped.email.add(value);
+   else if(/^\+[0-9(). -]+$/.test(value)&&value.replace(/\D/g,'').length>=7&&value.replace(/\D/g,'').length<=15)grouped.phone.add(value);
+  }
+  for(const [key,options] of Object.entries(grouped))if(options.size===1)answers[key]=[...options][0];
+  return approvedAnswers(answers);
+ }
  function validatedPacket(packet){
   if(!packet||packet.kind!=='jobpilot-form-assist-v1'||typeof packet.url!=='string')throw new Error('Choose a JobPilot form-fill JSON file.');
   const destination=postingIdentity(packet.url);
@@ -112,13 +131,13 @@
    if(!next||next.title!==scope.title||next.jd!==scope.jd)break;
    const input=findField(next.form,field);
    if(!input){
-    if(Object.hasOwn(answers,field))rows.push({field,status:'check_manually'});
+    if(Object.hasOwn(answers,field))rows.push({field,status:'control_not_found'});
     continue;
    }
    if(input.value.trim()){rows.push({field,status:'left_existing_value'});continue;}
-   if(!Object.hasOwn(answers,field)){rows.push({field,status:'check_manually'});continue;}
    if(field==='phone'&&hasSeparateCountry(next.form)){rows.push({field,status:'country_and_phone_manual'});continue;}
-   if(input.maxLength>=0&&answers[field].length>input.maxLength){rows.push({field,status:'check_manually'});continue;}
+   if(!Object.hasOwn(answers,field)){rows.push({field,status:'not_saved'});continue;}
+   if(input.maxLength>=0&&answers[field].length>input.maxLength){rows.push({field,status:'value_rejected'});continue;}
    const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
    set.call(input,answers[field]);
    input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -136,12 +155,12 @@
    const el=findField(after.form,row.field);
    if(el)known.add(el);
    if(row.status==='attempted')row.status=el&&equivalent(el.value,answers[row.field],row.field)&&
-    el.validity?.valid!==false&&el.getAttribute('aria-invalid')!=='true'?'filled':'check_manually';
+    el.validity?.valid!==false&&el.getAttribute('aria-invalid')!=='true'?'filled':'value_rejected';
   }
   const manual=manualRequired(after.form,known);
   return {rows,manual,submitted:false};
  }
- const api={postingIdentity,same,approvedAnswers,validatedPacket,context,fillApproved,labels,hosts};
+ const api={postingIdentity,same,approvedAnswers,contactProfile,validatedPacket,context,fillApproved,labels,hosts};
  if(typeof module!=='undefined')module.exports=api;
  else globalThis.JobPilotCRM=api;
 })();

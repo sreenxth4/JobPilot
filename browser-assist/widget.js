@@ -63,7 +63,9 @@
    if(!response?.answers)throw new Error(response?.error??'Open the JobPilot toolbar to enable this site.');
    const outcome=await crm.fillApproved(destination,response.answers,expected);
    if(outcome.error)throw new Error(outcome.error);
-   const wording={filled:'Filled and confirmed',left_existing_value:'Left existing value',check_manually:'Check manually',
+   const wording={filled:'Filled and confirmed',left_existing_value:'Left existing value',
+    not_saved:'Not saved in your approved profile',control_not_found:'No single supported field found on this form',
+    value_rejected:'The form didn’t retain this value. Enter it manually.',
     country_and_phone_manual:'Select country and enter phone manually'};
    for(const row of outcome.rows)add(resultList,'li',crm.labels[row.field]+': '+wording[row.status]);
    for(const name of outcome.manual)add(resultList,'li',name+': review on the employer form');

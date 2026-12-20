@@ -91,6 +91,24 @@ profile.addEventListener('submit',async event=>{
   showSave('Couldn’t save in this browser session. Reload JobPilot in Extensions, then try again.',true);
  }finally{saving=false;save.disabled=false;}
 });
+let profileVersion=0;
+by('profile-file').addEventListener('change',async event=>{
+ const selected=++profileVersion,input=event.target;
+ const file=input.files?.[0];
+ if(!file)return;
+ try{
+  if(file.size>262144)throw new Error('This profile JSON exceeds 256 KB.');
+  const fields=crm.contactProfile(JSON.parse((await file.text()).replace(/^\uFEFF/,'')));
+  if(selected!==profileVersion)return;
+  for(const key of Object.keys(crm.labels)){
+   if(Object.hasOwn(fields,key))profile.elements[key].value=fields[key];
+  }
+  save.textContent='Save approved details';
+  const total=Object.keys(fields).length;
+  showSave('Imported '+total+' field'+(total===1?'':'s')+'. Review them below, then click Save. Nothing has been saved yet.');
+ }catch(error){if(selected===profileVersion)showSave(error.message,true);}
+ finally{if(selected===profileVersion)input.value='';}
+});
 let version=0,pending=null;
 const preview=by('packet-preview'),approve=by('save-packet');
 function discardPreview(){
@@ -123,7 +141,7 @@ approve.addEventListener('click',async()=>{
  }catch{say('Could not save the posting file.');}
 });
 by('clear').addEventListener('click',async()=>{
- version++;discardPreview();
+ version++;profileVersion++;discardPreview();
  try{
   await chrome.storage.session.remove(['crmContact','crmJobPacket']);
   profile.reset();by('packet').value='';save.textContent='Save approved details';showSave('');say('Saved details and posting file cleared.');

@@ -13,7 +13,9 @@
 <button id="enable" disabled>Enable widget on this site</button><button id="disable" class="secondary" hidden>Disable this site</button>
 <hr>
 <h2>Approved details for this browser session</h2>
-<p>Enter at least one detail. The rest are optional. Saving doesn’t fill or upload anything.</p>
+<p>Import your profile or enter details below. Review them before saving. The employer form is not changed until you tell the widget to fill it.</p>
+<label for="profile-file">Import your private JobPilot profile JSON</label>
+<input id="profile-file" type="file" accept=".json,application/json">
 <form id="profile" class="grid" autocomplete="off" novalidate>
  <label>First name <input name="first_name" maxlength="100"></label>
  <label>Last name <input name="last_name" maxlength="100"></label>

@@ -39,8 +39,8 @@ function pairs(rows){return Object.fromEntries(rows.map(r=>[r.field,r.status]));
   const clone=e.target.cloneNode();clone.value='';e.target.replaceWith(clone);
  },20));
  const outcome=await c.fillApproved(destination,approved,scope);
- assert.deepEqual(pairs(outcome.rows),{first_name:'filled',last_name:'left_existing_value',email:'check_manually',
-  phone:'country_and_phone_manual',linkedin_url:'filled',github_url:'check_manually'});
+ assert.deepEqual(pairs(outcome.rows),{first_name:'filled',last_name:'left_existing_value',email:'value_rejected',
+  phone:'country_and_phone_manual',linkedin_url:'filled',github_url:'value_rejected'});
  assert(outcome.manual.includes('Expected CTC'));
  assert(outcome.manual.includes('Country'));
  assert(outcome.manual.includes('Résumé'));
@@ -59,7 +59,7 @@ function pairs(rows){return Object.fromEntries(rows.map(r=>[r.field,r.status]));
  const dupInput=dup.document.getElementById('first_name');
  dupInput.after(dupInput.cloneNode());
  const duplicated=await dup.JobPilotCRM.fillApproved(destination,approved,dup.JobPilotCRM.context(destination),async()=>{});
- assert.equal(pairs(duplicated.rows).first_name,'check_manually');
+ assert.equal(pairs(duplicated.rows).first_name,'control_not_found');
  assert([...dup.document.querySelectorAll('#first_name')].every(el=>el.value===''));
  assert.equal(page({visible:false}).JobPilotCRM.context(destination),null);
  // Check extension message routing, rejecting unrelated/frame/stale senders,

@@ -117,8 +117,8 @@ def run():
             assert page.locator("#phone").input_value()==""
             assert page.locator("#country").input_value()==""
             assert text_ax(page,context,"2 fields confirmed")
-            assert text_ax(page,context,"Email: Check manually")
-            assert text_ax(page,context,"GitHub profile: Check manually")
+            assert text_ax(page,context,"Email: The form didn’t retain")
+            assert text_ax(page,context,"GitHub profile: The form didn’t retain")
             assert text_ax(page,context,"Select country and enter phone manually")
             assert text_ax(page,context,"Expected CTC: review")
             assert page.locator("#salary").input_value()==""
