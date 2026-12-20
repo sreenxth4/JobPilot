@@ -1,34 +1,95 @@
-const file=document.getElementById('file'),button=document.getElementById('fill');
-const preview=document.getElementById('preview'),status=document.getElementById('status');
-let activePlan=null,selectedVersion=0,inFlight=false;
-file.onchange=async()=>{
- const current=++selectedVersion;
- activePlan=null;inFlight=false;button.disabled=true;preview.replaceChildren();status.textContent='';
- if(!file.files.length)return;
+const crm=globalThis.JobPilotCRM;
+const by=id=>document.getElementById(id);
+const profile=by('profile'), status=by('status'), enable=by('enable'), disable=by('disable');
+let active=null;
+const say=message=>{status.textContent=message;};
+function siteFor(url){
+ if(!crm.postingIdentity(url))return null;
+ const u=new URL(url);
+ return {id:'jobpilot-'+u.hostname.split('.')[0],origin:u.origin+'/*',match:u.origin+'/*/jobs/*'};
+}
+async function setup(){
+ const [{crmContact,crmJobPacket},tabs]=await Promise.all([chrome.storage.session.get(['crmContact','crmJobPacket']),
+  chrome.tabs.query({active:true,currentWindow:true})]);
+ for(const [k,v] of Object.entries(crmContact??{})){if(profile.elements[k])profile.elements[k].value=v;}
+ if(crmJobPacket)say('A private file is loaded for '+crmJobPacket.destination.board+' posting '+crmJobPacket.destination.id+'.');
+ active=tabs[0];
+ const site=siteFor(active?.url);
+ enable.disabled=!site;
+ if(site&&await chrome.permissions.contains({origins:[site.origin]}))disable.hidden=false;
+ if(!site)say('Open a Greenhouse job tab to enable the widget. You can still save details here.');
+}
+enable.addEventListener('click',async()=>{
+ const site=siteFor(active?.url);
+ if(!site)return;
  try{
-  if(file.files[0].size>12000)throw new Error('This file is too large.');
-  const draft=validatedPacket(JSON.parse(await file.files[0].text()));
-  if(current!==selectedVersion)return;
-  for(const [field,value] of Object.entries(draft.answers)){
-   const li=document.createElement('li');li.textContent=field.replace('_',' ')+': '+value;preview.append(li);
+  if(!await chrome.permissions.request({origins:[site.origin]})){say('Site access was not enabled.');return;}
+  const registered=await chrome.scripting.getRegisteredContentScripts({ids:[site.id]});
+  if(!registered.length)await chrome.scripting.registerContentScripts([{id:site.id,matches:[site.match],
+   js:['form.js','widget.js'],allFrames:false,persistAcrossSessions:true,runAt:'document_idle'}]);
+  disable.hidden=false;
+  try{
+   const current=await chrome.tabs.get(active.id);
+   if(siteFor(current.url)?.id===site.id)
+    await chrome.scripting.executeScript({target:{tabId:active.id},files:['form.js','widget.js']});
+  }catch{say('Widget enabled. Refresh an open Greenhouse job tab to see it.');return;}
+  say('Widget enabled. Open the bottom-right JobPilot button on the posting.');
+ }catch{say('Could not enable the widget. Check the browser’s extension permissions.');}
+});
+disable.addEventListener('click',async()=>{
+ const site=siteFor(active?.url);if(!site)return;
+ try{
+  const scripts=await chrome.scripting.getRegisteredContentScripts({ids:[site.id]});
+  if(scripts.length)await chrome.scripting.unregisterContentScripts({ids:[site.id]});
+  await chrome.permissions.remove({origins:[site.origin]});
+  disable.hidden=true;say('Widget disabled for this site. Refresh open tabs to remove the button.');
+ }catch{say('Open browser extension settings to check site access.');}
+});
+profile.addEventListener('submit',async event=>{
+ event.preventDefault();
+ try{
+  const answers=crm.approvedAnswers(Object.fromEntries(new FormData(profile)));
+  await chrome.storage.session.set({crmContact:answers});
+  say('Approved details saved for this browser session.');
+ }catch(error){say(error.message);}
+});
+let version=0,pending=null;
+const preview=by('packet-preview'),approve=by('save-packet');
+function discardPreview(){
+ pending=null;preview.replaceChildren();preview.hidden=true;approve.hidden=true;
+}
+by('packet').addEventListener('change',async event=>{
+ const versionAtStart=++version;
+ discardPreview();
+ const file=event.target.files[0];if(!file)return;
+ try{
+  if(file.size>12000)throw new Error('This file is too large.');
+  const packet=crm.validatedPacket(JSON.parse(await file.text()));
+  if(version!==versionAtStart)return;
+  pending=packet;
+  for(const [key,value] of Object.entries(packet.answers)){
+   const entry=document.createElement('li');entry.textContent=crm.labels[key]+': '+value;preview.append(entry);
   }
-  activePlan=draft;button.disabled=false;status.textContent=draft.destination.board+' posting '+draft.destination.id;
- }catch(error){if(current===selectedVersion)status.textContent=error.message;}
-};
-button.onclick=async()=>{
- if(!activePlan||inFlight)return;
- inFlight=true;button.disabled=true;const draft=activePlan,current=selectedVersion;
+  preview.hidden=false;approve.hidden=false;
+  say('Review details for '+packet.destination.board+' posting '+packet.destination.id+'.');
+ }catch(error){if(version===versionAtStart)say('File not loaded: '+error.message);}
+ finally{if(version===versionAtStart)event.target.value='';}
+});
+approve.addEventListener('click',async()=>{
+ if(!pending)return;
+ const packet=pending;
+ discardPreview();
  try{
-  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
-  const live=tab?.url?postingIdentity(tab.url):null;
-  if(!Number.isInteger(tab?.id)||!live||live.board!==draft.destination.board||live.id!==draft.destination.id)
-    throw new Error('Open the exact job posting for this file in the active tab.');
-  const output=await chrome.scripting.executeScript({target:{tabId:tab.id},func:fillApproved,args:[draft.destination,draft.answers]});
-  if(current!==selectedVersion)return;
-  const result=output[0]?.result;
-  if(!result||result.error)throw new Error(result?.error||'The page did not return a form result.');
-  const filled=result.rows.filter(row=>row.status==='filled').length;
-  status.textContent='Filled '+filled+' field(s). '+(result.rows.length-filled)+' left unchanged. Check the form yourself; nothing was submitted.';
- }catch(error){if(current===selectedVersion)status.textContent=error.message;}
- finally{if(current===selectedVersion){inFlight=false;button.disabled=!activePlan;}}
-};
+  await chrome.storage.session.set({crmJobPacket:packet});
+  say('Approved for '+packet.destination.board+' posting '+packet.destination.id+'. No fields have been filled.');
+ }catch{say('Could not save the posting file.');}
+});
+by('clear').addEventListener('click',async()=>{
+ version++;discardPreview();
+ try{
+  await chrome.storage.session.remove(['crmContact','crmJobPacket']);
+  profile.reset();by('packet').value='';say('Saved details and posting file cleared.');
+ }catch{say('Could not clear stored details. Restart the browser to clear this session.');
+ }
+});
+setup().catch(()=>say('Could not open JobPilot settings. Try reopening the toolbar.'));

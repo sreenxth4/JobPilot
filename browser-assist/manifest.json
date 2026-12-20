@@ -1,13 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "JobPilot Form Assist",
-  "version": "1.0.0",
-  "description": "Fill approved contact fields on the exact Greenhouse posting. Never submits.",
-  "permissions": [
-    "activeTab",
-    "scripting"
-  ],
-  "action": {
-    "default_popup": "popup.html"
-  }
+  "name": "JobPilot AI CRM",
+  "version": "1.1.0",
+  "description": "Fill reviewed fields on enabled employer forms. Never submits.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["https://job-boards.greenhouse.io/*", "https://boards.greenhouse.io/*"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_popup": "popup.html"}
 }

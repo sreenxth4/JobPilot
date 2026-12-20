@@ -1,6 +1,32 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>JobPilot Form Assist</title>
-<style>body{font:14px/1.45 system-ui;width:330px;padding:16px;color:#102b34;background:#f4f8f6}h1{font-size:19px;margin:0}button{background:#006859;color:white;border:0;border-radius:6px;padding:8px 12px;font-weight:700}button:disabled{opacity:.55}input{max-width:100%;margin:6px 0}p{margin:8px 0}li{overflow-wrap:anywhere}</style>
-<h1>JobPilot Form Assist</h1><p>Open the exact Greenhouse job, then select your local form-fill file. This will not submit or overwrite filled fields.</p>
-<label for="file">JobPilot form-fill file</label><input id="file" type="file" accept=".json,application/json">
-<ul id="preview"></ul><button id="fill" disabled>Fill these contact fields</button><p id="status" role="status" aria-live="polite"></p>
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>JobPilot AI CRM</title>
+<style>
+ body{font:14px/1.4 system-ui;width:330px;padding:14px;color:#15333b;background:#f5faf8}
+ h1{font-size:20px;margin:0}h2{font-size:15px;margin:14px 0 5px}p{margin:6px 0}hr{border:0;border-top:1px solid #bcd3cb;margin:12px 0}
+ label{display:block}input:not([type=file]){box-sizing:border-box;width:100%;border:1px solid #7e9c92;padding:5px;border-radius:5px}
+ .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.wide{grid-column:1/-1}
+ button{font:inherit;background:#006859;color:white;border:0;border-radius:6px;padding:6px 10px;font-weight:700;margin:6px 5px 3px 0}
+ button.secondary{background:#e0eeea;color:#15333b}button:disabled{opacity:.55}#status{min-height:1.3em}
+</style>
+<h1>JobPilot AI CRM</h1>
+<p>Enable a Greenhouse site once. The widget will appear on its job tabs, including new ones.</p>
+<button id="enable" disabled>Enable widget on this site</button><button id="disable" class="secondary" hidden>Disable this site</button>
+<hr>
+<h2>Approved details for this browser session</h2>
+<p>Stored in browser memory only. Saving doesn’t fill or upload anything.</p>
+<form id="profile" class="grid" autocomplete="off">
+ <label>First name <input name="first_name" maxlength="100"></label>
+ <label>Last name <input name="last_name" maxlength="100"></label>
+ <label class="wide">Email <input name="email" type="email" maxlength="250"></label>
+ <label class="wide">Phone (when no separate country selector) <input name="phone" type="tel" maxlength="32"></label>
+ <label class="wide">LinkedIn profile URL <input name="linkedin_url" type="url" maxlength="250"></label>
+ <label class="wide">GitHub profile URL <input name="github_url" type="url" maxlength="250"></label>
+ <div class="wide"><button type="submit">Save approved details</button></div>
+</form>
+<label for="packet">Or import a JobPilot form-fill file for one posting</label>
+<input id="packet" type="file" accept=".json,application/json">
+<ul id="packet-preview" hidden></ul>
+<button id="save-packet" hidden>Approve details for this posting</button>
+<button id="clear" class="secondary">Clear saved details and file</button>
+<p id="status" role="status" aria-live="polite"></p>
 <script src="form.js"></script><script src="popup.js"></script></html>
