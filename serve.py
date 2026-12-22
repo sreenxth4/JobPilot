@@ -98,7 +98,7 @@ def review(data):
     if data.get("export_docx") is True and result["full_resume"]:
         result["resume_docx"] = base64.b64encode(render_docx(result["full_resume"])).decode("ascii")
     if data.get("integration_preview") is True:
-        crm = run_crm({"title":data.get("title"),"company":data.get("company"),"review":result})
+        crm = run_crm({"title":data.get("title"),"company":data.get("company"),"review":result,"eligibility_reviewed":data.get("eligibility_reviewed") is True})
         result["integration"] = {"crm":crm,"outreach":prepare_outreach(crm,result["outreach"],data.get("employer_domain") or None,data.get("lookup_recruiters") is True)}
     if data.get("ai_tailor") is True:
         if not personal:

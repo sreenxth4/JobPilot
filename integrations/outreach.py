@@ -17,7 +17,10 @@ def prospeo_request(domain):
 def recruiter_candidates(payload):
     results=[]
     seen=set()
-    for row in payload.get("results",[]) if isinstance(payload,dict) else ():
+    rows=payload.get("results") if isinstance(payload,dict) else None
+    if not isinstance(rows,list):
+        return []
+    for row in rows:
         if not isinstance(row,dict) or not isinstance(row.get("person"),dict):
             continue
         person=row["person"]
@@ -51,7 +54,7 @@ def search_recruiters(domain, token, opener=None):
             payload=json.loads(raw)
     except (URLError,TimeoutError) as exc:
         raise ValueError("Recruiter lookup failed. Check your local key, provider allowance, or connection.") from exc
-    if not isinstance(payload,dict) or payload.get("error"):
+    if not isinstance(payload,dict) or payload.get("error") or not isinstance(payload.get("results"),list):
         raise ValueError("Prospeo did not return a usable search result.")
     return recruiter_candidates(payload)
 

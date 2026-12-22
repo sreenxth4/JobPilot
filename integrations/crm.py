@@ -11,6 +11,12 @@ def extract(state):
     fields={key:intake[key].strip() for key in ("title","company") if isinstance(intake.get(key),str) and intake[key].strip()}
     fields["evidence_ids"]=[row["evidence_id"] for row in intake["review"]["resume_points"]]
     fields["missing_requirements"]=intake["review"]["missing_required"]
+    if "eligibility" in intake["review"]:
+        fields["eligibility_status"]=intake["review"]["eligibility"]["status"]
+    if "eligibility_reviewed" in intake:
+        fields["eligibility_reviewed"]=intake["eligibility_reviewed"] is True
+    if "required_coverage" in intake["review"]:
+        fields["required_checks"]=intake["review"]["required_coverage"]["checked"]
     return {"fields":fields}
 
 def compliance(state):
@@ -22,6 +28,12 @@ def compliance(state):
         warnings.append("No matching résumé evidence.")
     if fields["missing_requirements"]:
         warnings.append("The profile does not support every stated required skill.")
+    if fields.get("eligibility_status")=="mismatch":
+        warnings.append("This posting conflicts with a stated eligibility requirement.")
+    if fields.get("eligibility_reviewed") is False:
+        warnings.append("Review the full employer eligibility requirements.")
+    if fields.get("required_checks")==0:
+        warnings.append("Required skill evidence has not been checked explicitly.")
     return {"warnings":warnings}
 
 def run_crm(intake):
