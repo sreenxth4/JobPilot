@@ -80,3 +80,9 @@ not create duplicates. The local database remains unchanged.
 Discovery now hides all confirmed submitted posting IDs before applying trainee
 and result limits. It does not infer eligibility from a title or submit an
 application.
+
+Optional AI wording suggestions are deliberately conservative. They keep
+substantive source words and numeric values in order and permit limited
+grammar or wording substitutions; they are not proof of factual equivalence.
+Review the original and suggested bullet before selecting it for a separate
+export. The original profile is not modified.

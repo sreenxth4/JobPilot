@@ -73,8 +73,8 @@ def run():
         m["host_permissions"] = [m["optional_host_permissions"][0]]
         (folder / "manifest.json").write_text(json.dumps(m))
         context = p.chromium.launch_persistent_context(str(temp / "profile"), executable_path=executable,
-            headless=True, ignore_default_args=['--disable-extensions'], viewport={"width":1120,"height":710}, args=[
-            f"--disable-extensions-except={folder}",f"--load-extension={folder}","--no-sandbox"])
+            headless=True, chromium_sandbox=True, ignore_default_args=['--disable-extensions'], viewport={"width":1120,"height":710}, args=[
+            f"--disable-extensions-except={folder}",f"--load-extension={folder}"])
         try:
             def handle(route):
                 url = route.request.url

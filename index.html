@@ -363,6 +363,7 @@ form.addEventListener('submit', async event=>{
   if(data.ai_suggestions_error)add('p',data.ai_suggestions_error);
   if(data.ai_suggestions){
    add('h3','AI wording suggestions · review before use');
+   add('p','Only conservative edits that retain the original evidence wording and numbers are offered. Check the meaning yourself; the original remains unchanged unless you select a suggestion.');
    if(!data.ai_suggestions.length)add('p','No usable suggestions were returned.');
    const choices=[];
    for(const example of data.ai_suggestions){

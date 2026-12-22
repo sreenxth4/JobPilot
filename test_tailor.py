@@ -38,3 +38,22 @@ class TailoringTests(unittest.TestCase):
             self.assertEqual(out["ai_suggestions"][0]["suggestion"],"Rephrased.")
             self.assertIn("Built an API in Python.",out["full_resume"])
             self.assertNotIn("Rephrased.",out["full_resume"])
+
+
+    def test_rejects_semantically_risky_rewrites(self):
+        pairs=[
+            ("Built a Flask prototype.","Built a Flask production service."),
+            ("Built a Flask API.","Built a FastAPI API."),
+            ("Contributed to a team project.","Led a team project."),
+            ("Handled 20 requests.","Handled 20 ms."),
+            ("Reduced latency from 20 to 10 ms.","Reduced latency from 10 to 20 ms."),
+            ("Worked on a prototype.","Worked on a prototype at scale."),
+            ("Did not deploy the API.","Did deploy the API."),
+            ("Worked as an intern.","Worked as a full-time engineer."),
+        ]
+        for original,changed in pairs:
+            with self.subTest(changed=changed):
+                model=Mock(return_value=json.dumps({"suggestions":[{"evidence_id":"s1","text":changed}]}))
+                self.assertEqual(suggest("Python API",[{"evidence_id":"1","text":original}],model),[])
+                with self.assertRaises(ValueError):
+                    apply_reviewed("Name\n- "+original,[{"source":original,"suggestion":changed}])
