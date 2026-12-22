@@ -4,7 +4,9 @@ import re
 YEAR=r"20[2-9][0-9]"
 DEGREE=re.compile(rf"\b(?:graduate|graduated|graduation(?:\s+date)?|degree\s+completed|complete\s+your\s+degree)\s+(by|after)\s+(?:[A-Za-z]{{3,9}}\s+)?({YEAR})\b",re.I)
 DEGREE_OBTAINED=re.compile(rf"\bdegree\b[^.;\n]{{0,150}}?\bobtained\s+(by)\s+(?:[A-Za-z]{{3,9}}\s+)?({YEAR})\b",re.I)
-COHORT=re.compile(rf"\bgraduat(?:ing|e|ed)\s+in\s+({YEAR}(?:\s*(?:or\s+|and\s+|,\s*){YEAR})*)\b",re.I)
+COHORT_YEARS=rf"{YEAR}(?:\s*(?:or\s+|and\s+|,\s*|/\s*){YEAR})*"
+COHORT=re.compile(rf"\bgraduat(?:ing|e|ed)\s+in\s+({COHORT_YEARS})\b",re.I)
+COHORT_BEFORE=re.compile(rf"\b({COHORT_YEARS})\s+(?:batch\s+)?graduates?\b",re.I)
 EXP=re.compile(r"\b(at least|minimum(?: of)?|no more than|at most|up to|maximum(?: of)?)\s+(\d{1,2})\s*(years?|months?)(?:\s+of)?\s+((?:(?:full[- ]time|professional|production|industry|relevant|work)\s+){0,4})experience\b",re.I)
 RANGE=re.compile(r"\b(\d{1,2})(?:\s*[–-]\s*\d{1,2}|\+)?\s*(years?|months?)(?:\s+of)?\s+(?:(?:full[- ]time|professional|production|industry|relevant|work)\s+){0,4}experience\b",re.I)
 REVERSED=re.compile(r"\bminimum\s+(?:(?:professional|full[- ]time)\s+)?experience\s+of\s+(\d{1,2})(?:\s*[–-]\s*\d{1,2}|\+)?\s*(years?|months?)\b",re.I)
@@ -56,9 +58,14 @@ def analyze_eligibility(jd,facts=None):
             kind,year=match[1].lower(),int(match[2])
             decision=None if years is None or years==year else years<year if kind=="by" else years>year
             add(f"Graduation {kind} {year}",line,decision,preferred)
-        for match in COHORT.finditer(line):
+        for match in [*COHORT.finditer(line),*COHORT_BEFORE.finditer(line)]:
             options=[int(x) for x in re.findall(YEAR,match[1])]
-            add("Graduation cohorts: "+", ".join(map(str,options)),line,None if years is None else years in options,preferred)
+            soft=preferred or bool(re.search(r"\b(?:welcome|encouraged)\b",line,re.I))
+            explicit=bool(re.search(r"\b(?:only|must|required|eligible|exclusively)\b",line,re.I))
+            decision=None if years is None else years in options
+            if decision is False and match.re is COHORT_BEFORE and not (explicit or requirement_section):
+                decision=None
+            add("Graduation cohorts: "+", ".join(map(str,options)),line,decision,soft)
         for match in EXP.finditer(line):
             direction,n,unit,qualification=match.groups()
             upper=direction.casefold().startswith(("no more","at most","up to","maximum"))

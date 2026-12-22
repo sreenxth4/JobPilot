@@ -58,3 +58,25 @@ On Windows, double-click `Start-JobPilot.cmd`. On other systems run `python laun
 This preview does not guess custom answers, overwrite existing entries, attach files, consent, solve verification challenges, or submit. When a portal has a separate phone-country selector, select the country and enter the phone yourself. The job description and form are checked on the open tab; they are not sent to an AI service by this extension. End users choose which sites to enable. Cognizant, Accenture and Infosys are future compatibility targets, not supported sites.
 
 Run schema/permissions tests with `node test_form_assist.cjs`. The DOM and session-routing tests run with `npm install --no-save jsdom@26` and `node test_form_assist_dom.cjs`. A Chromium fixture for navigation, fill, readback and no-submit checks is available with `python test_form_assist_browser.py` (requires Playwright and a Chromium executable). Fixtures use synthetic values and intercept all page requests; never use personal data for regression tests.
+
+### Private tracker migration
+
+Export posting metadata from the existing local tracker (replace the paths with
+your own):
+
+```powershell
+python export_tracker.py --db "C:\path\to\tracker.sqlite3" --out "C:\path\to\tracker-export.json"
+```
+
+The original database is opened read-only, and the export includes every valid
+Greenhouse posting, not just the 200 displayed in the tracker. It excludes
+candidate answers and original URLs (which can contain personal tracking
+tokens). Keep the JSON private. In the owner-only hosted app, open Tracker,
+choose **Import a private Windows tracker export**, preview counts and conflicts,
+and confirm the reviewed import. Existing submitted entries cannot be downgraded.
+Conflicting states are retained for review, and repeating the same import does
+not create duplicates. The local database remains unchanged.
+
+Discovery now hides all confirmed submitted posting IDs before applying trainee
+and result limits. It does not infer eligibility from a title or submit an
+application.

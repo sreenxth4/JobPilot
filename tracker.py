@@ -75,3 +75,14 @@ def list_posts(path=DEFAULT_DB):
     with closing(open_db(path)) as conn, conn:
         ensure_table(conn)
         return [dict(x) for x in conn.execute("SELECT * FROM tracked_posts ORDER BY updated_at DESC,job_id DESC LIMIT 200")]
+
+
+def submitted_keys(path=DEFAULT_DB):
+    """Use all confirmed submissions, independent of the display page."""
+    if not Path(path).exists():
+        return set()
+    with closing(open_db(path)) as conn, conn:
+        ensure_table(conn)
+        return {(row["board"], row["job_id"]) for row in conn.execute(
+            "SELECT board,job_id FROM tracked_posts WHERE provider=? AND status=?",
+            ("greenhouse","submitted_manually"))}

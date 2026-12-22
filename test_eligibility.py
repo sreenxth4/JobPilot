@@ -39,3 +39,17 @@ class EligibilityTests(unittest.TestCase):
         self.assertEqual(preferred["checks"][0]["status"],"preference_only")
     def test_bound_validation(self):
         with self.assertRaises(ValueError):candidate_facts({"professional_months":True})
+
+class CohortRegression(unittest.TestCase):
+    def test_exact_cohorts_and_preferences(self):
+        from eligibility import analyze_eligibility
+        facts={"graduation_year":2026}
+        for jd,expected in [
+            ("2025 and 2026 graduates only","matches"),
+            ("Graduating in 2025/2026","matches"),
+            ("2027 and 2028 graduates only","mismatch"),
+            ("2027 graduates encouraged to apply","preference_only"),
+            ("2027 graduates","needs_review"),
+        ]:
+            checks=analyze_eligibility(jd,facts)["checks"]
+            self.assertEqual(checks[0]["status"],expected,jd)

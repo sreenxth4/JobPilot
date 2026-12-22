@@ -47,7 +47,7 @@ class PlainText(HTMLParser):
     def text(self):
         return "\n".join(part.strip() for part in "".join(self.parts).splitlines() if part.strip())
 
-def postings(payload, board, locations=PREFERRED):
+def postings(payload, board, locations=PREFERRED, *, limit_trainees=True):
     if not isinstance(payload, dict) or not isinstance(payload.get("jobs"), list):
         raise ValueError("Job board returned an unexpected format.")
     by_id = {}
@@ -82,7 +82,7 @@ def postings(payload, board, locations=PREFERRED):
                   "eligibility":"unverified","early_career_title":bool(EARLY.search(title)), "description_review_only":review_only}
         if ident not in by_id or updated > by_id[ident]["updated_at"]:
             by_id[ident] = record
-    return prioritize(by_id.values())
+    return prioritize(by_id.values()) if limit_trainees else list(by_id.values())
 
 def load_feed(board, job_id=None, questions=False):
     if not isinstance(board,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}",board):
@@ -100,8 +100,8 @@ def load_feed(board, job_id=None, questions=False):
         raise ValueError("The employer feed could not be reached. Check its board name or try again.") from exc
     return json.loads(raw)
 
-def discover(board, locations=PREFERRED):
-    return postings(load_feed(board), board, locations)
+def discover(board, locations=PREFERRED, *, limit_trainees=True):
+    return postings(load_feed(board), board, locations, limit_trainees=limit_trainees)
 
 def get_description(board, job_id):
     data = load_feed(board, job_id)
@@ -117,15 +117,17 @@ def get_description(board, job_id):
 
 DEFAULT_BOARDS=("stripe","rubrik","superapp")
 
-def discover_many(boards, locations=PREFERRED, fetch=discover):
+def discover_many(boards, locations=PREFERRED, fetch=None, *, submitted_keys=()):
     if not isinstance(boards,list) or not 1<=len(boards)<=5:
         raise ValueError("Enter between one and five board names.")
     if any(not isinstance(board,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",board) for board in boards):
         raise ValueError("Use board names such as stripe, not URLs.")
     boards=list(dict.fromkeys(board.casefold() for board in boards))
+    submitted_keys = set(submitted_keys)
     def read(board):
         try:
-            return {"board":board,"jobs":fetch(board,locations)}
+            jobs = discover(board, locations, limit_trainees=False) if fetch is None else fetch(board, locations)
+            return {"board":board,"jobs":jobs}
         except (ValueError,URLError,TimeoutError):
             return {"board":board,"error":"Employer board unavailable."}
     with ThreadPoolExecutor(max_workers=len(boards)) as executor:
@@ -136,7 +138,8 @@ def discover_many(boards, locations=PREFERRED, fetch=discover):
             old=jobs.get(job["id"])
             if old is None or job["updated_at"]>old["updated_at"]:
                 jobs[job["id"]]=job
-    return {"jobs":prioritize(jobs.values()),
+    unseen = [job for job in jobs.values() if (job["board"],job["source_id"]) not in submitted_keys]
+    return {"jobs":prioritize(unseen), "already_applied_hidden":len(jobs)-len(unseen),
             "boards":[{"name":row["board"],"available":"error" not in row,
                        "matches":len(row.get("jobs",[]))} for row in results]}
 

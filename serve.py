@@ -14,7 +14,7 @@ from integrations.tailor import suggest, apply_reviewed
 from integrations.send import deliver, email_preview
 from eligibility import analyze_eligibility, candidate_facts
 from application import draft_application
-from tracker import track, list_posts
+from tracker import track, list_posts, submitted_keys
 from integrations.crm import run_crm
 from integrations.outreach import prepare_outreach
 
@@ -156,12 +156,7 @@ class Handler(BaseHTTPRequestHandler):
                 boards=data.get("boards")
                 if boards is None:
                     boards=[data["board"]] if data.get("board") else list(DEFAULT_BOARDS)
-                result=discover_many(boards)
-                applied={(item["board"],item["job_id"]) for item in list_posts()
-                         if item["status"]=="submitted_manually"}
-                before=len(result["jobs"])
-                result["jobs"]=[item for item in result["jobs"] if (item["board"],item["source_id"]) not in applied]
-                result["already_applied_hidden"]=before-len(result["jobs"])
+                result=discover_many(boards,submitted_keys=submitted_keys())
                 result["jobs"]=result["jobs"][:50]
             elif self.path == "/api/job-description":
                 if not isinstance(data, dict):

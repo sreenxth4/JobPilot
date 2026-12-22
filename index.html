@@ -182,7 +182,7 @@ function attachEmailControls(panel,posting,draft,seq){
   }catch(error){if(seq===reviewSeq&&k===token)stage.textContent=error.message;}
  };
 }
-function clearPortal(){selectedJob=null;portalSeq++;document.getElementById('portal-card').hidden=true;portal.open=false;portalResult.replaceChildren();trackedStatus.textContent='';}
+function clearPortal(){document.getElementById('employer-domain').value='';document.getElementById('recruiter-lookup').checked=false;selectedJob=null;portalSeq++;document.getElementById('portal-card').hidden=true;portal.open=false;portalResult.replaceChildren();trackedStatus.textContent='';}
 for(const id of ['title','company','url'])document.getElementById(id).addEventListener('input',clearPortal);
 document.getElementById('portal-form').addEventListener('submit',async event=>{
  event.preventDefault();if(!selectedJob)return;
@@ -232,7 +232,7 @@ document.getElementById('portal-form').addEventListener('submit',async event=>{
  }catch(error){if(seq===portalSeq)portalResult.textContent=error.message;}
 });
 for(const id of ['title','company','url','jd','profile','grad-year','pro-months']){
- document.getElementById(id).addEventListener('input',()=>{reviewSeq++;selectionSeq++;reviewButton.disabled=false;reviewButton.textContent='Review application';document.getElementById('eligibility').checked=false;result.replaceChildren();result.hidden=true;outreach.textContent='Review again after changing the posting or profile.';});
+ document.getElementById(id).addEventListener('input',()=>{reviewSeq++;selectionSeq++;reviewButton.disabled=false;reviewButton.textContent='Review application';document.getElementById('eligibility').checked=false;document.getElementById('recruiter-lookup').checked=false;document.getElementById('ai-tailor').checked=false;if(id==='jd'||id==='title'||id==='company'||id==='url')document.getElementById('employer-domain').value='';result.replaceChildren();result.hidden=true;outreach.textContent='Review again after changing the posting or profile.';});
 }
 function jobBrief(description){
  const groups={duties:[],overview:[],requirements:[]};
@@ -343,6 +343,8 @@ form.addEventListener('submit', async event=>{
   document.getElementById('ai-tailor').checked=false;
   document.getElementById('recruiter-lookup').checked=false;
   if(file)body.profile=JSON.parse(await file.text());
+  if(seq!==reviewSeq)return;
+  if(body.lookup_recruiters&&!confirm('Use Prospeo credits for this employer domain: '+body.employer_domain+'? Verify that it is the official domain. Contacts may be unverified; no email is sent.'))return;
   const response=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify(body)});
   const data=await response.json();if(seq!==reviewSeq)return;
@@ -353,7 +355,7 @@ form.addEventListener('submit', async event=>{
    add('h3','AI CRM structured review');
    add('p',integration.crm.status==='needs_review'?integration.crm.warnings.join(' '):'Structured draft ready for review.');
    if(integration.outreach.provider_calls){
-    add('p','Prospeo recruiter lookup completed. No email was sent.');
+    add('p','Prospeo recruiter lookup completed; verify each contact before use. No email was sent.');
     for(const person of integration.outreach.recruiter_candidates)add('p',person.name+' · '+person.title);
     if(!integration.outreach.recruiter_candidates.length)add('p','No recruiting contacts matched in the first result page.');
    }else if(integration.outreach.prospeo_request)add('p','Company lookup request prepared. No provider was called.');
